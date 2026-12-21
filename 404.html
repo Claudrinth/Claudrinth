@@ -16,7 +16,7 @@
   (() => {
     // GitHub Pages serves this file for deep links. Only known local routes are
     // forwarded; the index bootstrap restores their original short address.
-    const match = /^(\/(?:[^/]+\/)?)project\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(description|gallery|changelog|versions))?\/?$/.exec(location.pathname);
+    const match = /^(\/(?:[^/]+\/)?)project\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(description|gallery|changelog|versions|reviews))?\/?$/.exec(location.pathname);
     if (!match || match[2].length < 3 || match[2].length > 40) return;
     const root = new URL(match[1],location.origin);
     if (root.origin !== location.origin) return;

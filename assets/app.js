@@ -1,8 +1,9 @@
-import {escapeHTML as e, safeURL, loadContent, githubURL, notify} from './shared.js?v=4.0.0';
-import {loadCommunityProjects, loadCommunityProject, loadCommunityProjectBySlug} from './backend.js?v=4.0.0';
-import {readRoute, projectHref, categoryHash, siteURL} from './routes.js?v=4.0.0';
-import {mountBrowse, CATEGORIES} from './browse.js?v=4.0.0';
-import {getPreference, setPreference} from './privacy.js?v=4.0.0';
+import {escapeHTML as e, safeURL, loadContent, githubURL, notify} from './shared.js?v=5.0.0';
+import {loadCommunityProjects, loadCommunityProject, loadCommunityProjectBySlug} from './backend.js?v=5.0.0';
+import {readRoute, projectHref, categoryHash, siteURL} from './routes.js?v=5.0.0';
+import {mountBrowse, CATEGORIES} from './browse.js?v=5.0.0';
+import {getPreference, setPreference} from './privacy.js?v=5.0.0';
+import {activitySummary,reviewsPanel,mountReviews,refreshProjectStats,countDownloadClick} from './activity.js?v=5.0.0';
 
 const icons = {
   download: '<path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/>',
@@ -23,8 +24,8 @@ const icons = {
   code: '<path d="m8 5-7 7 7 7m8-14 7 7-7 7m-3-17-2 20"/>'
 };
 const icon = name => `<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] ?? icons.box}</svg>`;
-const tabs = ['description','gallery','changelog','versions'];
-const labels = {description:'Description',gallery:'Gallery',changelog:'Changelog',versions:'Versions'};
+const tabs = ['description','gallery','changelog','versions','reviews'];
+const labels = {description:'Description',gallery:'Gallery',changelog:'Changelog',versions:'Versions',reviews:'Reviews'};
 const storageKey = `claudrinth.saved.v1:${new URL('../', import.meta.url).pathname}`;
 let content;
 let currentProject;
@@ -181,6 +182,8 @@ function route() {
     window.scrollTo({top:0,behavior:'instant'});
   }
   activateTab(tab);
+  if(tab === 'reviews') mountReviews(project);
+  refreshProjectStats(project);
   const canonical = new URL(projectHref(project,tab));
   if (canonical.pathname !== location.pathname || canonical.hash !== location.hash) history.replaceState(null,'',canonical);
   document.title = `${project.name} — ${content.site.name}`;
@@ -195,8 +198,8 @@ function renderProject(project) {
     <div class="breadcrumbs"><button type="button" data-action="discover">Discover mods</button><span aria-hidden="true">/</span><span>${e(project.name)}</span></div>
     <section class="project-hero" aria-labelledby="project-name">
       <img class="project-icon" src="${e(projectIcon(project))}" alt="" width="88" height="88">
-      <div class="project-heading project-info"><div class="project-title"><h1 id="project-name">${e(project.name)}</h1>${latest.demo ? '<span class="badge template-badge">Template</span>' : ''}</div><p class="project-summary">${e(project.summary)}</p>
-        <div class="meta-row"><span>${icon('user')}${e(project.author)}</span><span>${icon('box')}${project.versions.length} ${project.versions.length === 1 ? 'version' : 'versions'}</span><div class="tag-list">${pills(project.tags)}</div></div>
+      <div class="project-heading project-info"><div class="project-title"><h1 id="project-name">${e(project.name)}</h1>${project.madeWithAI ? '<span class="badge ai-badge" title="Declared by the creator">Made with AI</span>' : ''}${project.securityCheckedAt ? `<span class="badge check-badge" title="Manual security check recorded ${e(project.securityCheckedAt.slice(0,10))}; this does not guarantee safety">Virus checked</span>` : ''}${latest.demo ? '<span class="badge template-badge">Template</span>' : ''}</div><p class="project-summary">${e(project.summary)}</p>
+        ${activitySummary(project)}<div class="meta-row"><span>${icon('user')}${e(project.author)}</span><span>${icon('box')}${project.versions.length} ${project.versions.length === 1 ? 'version' : 'versions'}</span><div class="tag-list">${pills(project.tags)}</div></div>
       </div>
       <div class="project-actions"><button type="button" class="btn primary" data-download="${e(latest.id)}">${icon('download')}${latest.demo ? 'Download demo' : 'Download'}</button><button type="button" id="save-project" class="btn icon-btn" aria-label="${isSaved ? 'Unsave' : 'Save'} project on this device" aria-pressed="${isSaved}">${icon(isSaved ? 'check' : 'bookmark')}</button><button type="button" class="btn icon-btn" data-action="share" aria-label="Share this project">${icon('share')}</button></div>
     </section>
@@ -206,6 +209,7 @@ function renderProject(project) {
         <section id="panel-gallery" role="tabpanel" aria-labelledby="tab-gallery" class="tab-panel" tabindex="0" hidden>${galleryPanel(project)}</section>
         <section id="panel-changelog" role="tabpanel" aria-labelledby="tab-changelog" class="tab-panel section-stack" tabindex="0" hidden>${changelogPanel(project)}</section>
         <section id="panel-versions" role="tabpanel" aria-labelledby="tab-versions" class="tab-panel" tabindex="0" hidden>${versionsPanel(project)}</section>
+        <section id="panel-reviews" role="tabpanel" aria-labelledby="tab-reviews" class="tab-panel" tabindex="0" hidden>${reviewsPanel(project)}</section>
       </div>
       <aside class="sidebar-stack" aria-label="Project details">${sidebar(project)}</aside>
     </div>
@@ -308,6 +312,7 @@ async function openDownload(versionId) {
   const start = dialog.querySelector('#start-download');
   const status = dialog.querySelector('#download-status');
   start.addEventListener('click',() => {
+    countDownloadClick(project); // count click attempts, including guest visitors; never block the download
     const anchor = document.createElement('a');
     anchor.href = file;
     anchor.download = version.fileName;

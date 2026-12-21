@@ -1,6 +1,7 @@
-import {escapeHTML as e, loadContent, notify} from './shared.js?v=4.0.0';
-import {getBackend, communityProject} from './backend.js?v=4.0.0';
-import {projectHref, siteURL} from './routes.js?v=4.0.0';
+import {escapeHTML as e, loadContent, notify} from './shared.js?v=5.0.0';
+import {getBackend, communityProject} from './backend.js?v=5.0.0';
+import {projectHref, siteURL} from './routes.js?v=5.0.0';
+import {mountCreatorEditor} from './creator-edit.js?v=5.0.0';
 
 const $ = selector => document.querySelector(selector);
 const SLUG = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -58,12 +59,12 @@ async function checkAvailability(slug,projectId) {
 
 function projectCard(row) {
   let currentRow = row;
-  let project = communityProject(row,backend.config);
+  let project = communityProject({...row,status:'published'},backend.config);
   const ownerId = session.user.id;
   const article = document.createElement('article');
   article.className = 'panel managed-project';
   const id = `address-${row.id}`;
-  article.innerHTML = `<div class="managed-project-heading"><img class="managed-project-icon" src="${e(project.icon)}" alt="" width="62" height="62" loading="lazy"><div class="managed-project-meta"><h3>${e(row.name)}</h3><p>Version ${e(row.version)} · Published</p></div><a class="btn secondary managed-project-view" href="${e(projectHref(project))}">View mod</a></div>
+  article.innerHTML = `<div class="managed-project-heading"><img class="managed-project-icon" src="${e(project.icon)}" alt="" width="62" height="62" loading="lazy"><div class="managed-project-meta"><h3>${e(row.name)}</h3><p>Version ${e(row.version)} · ${row.status === 'hidden' ? 'Taken down by moderation' : 'Published'}</p></div><a class="btn secondary managed-project-view" href="${e(projectHref(project))}">View mod</a></div>
     <form class="managed-project-form"><label for="${e(id)}">Project address</label><div class="address-input-row"><input id="${e(id)}" type="text" name="slug" value="${e(row.slug || '')}" placeholder="my-awesome-mod" required minlength="3" maxlength="40" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="${e(id)}-help ${e(id)}-preview ${e(id)}-feedback"><span class="address-length" aria-hidden="true"></span></div><output class="address-preview" id="${e(id)}-preview" for="${e(id)}"></output><p class="address-help" id="${e(id)}-help">${e(SLUG_HELP)} Previous addresses keep opening this mod after you save a new one.</p><div class="address-actions"><button class="btn secondary" type="button" data-check-address>Check availability</button><button class="btn primary" type="submit">Save address</button></div><p class="address-feedback" id="${e(id)}-feedback" role="status" aria-live="polite"></p></form>`;
   const editor = article.querySelector('form');
   const input = editor.querySelector('input');
@@ -161,6 +162,11 @@ function projectCard(row) {
     finally { setSaving(false); }
   });
 
+  mountCreatorEditor(article,row,backend,updated=>{
+    currentRow=updated;
+    article.querySelector('.managed-project-meta h3').textContent=updated.name;
+    article.querySelector('.managed-project-meta p').textContent=`Version ${updated.version} · ${updated.status === 'hidden' ? 'Taken down' : 'Published'}`;
+  });
   updatePreview();
   if (!row.slug) setFeedback('This mod still uses its original link. Choose a short address after the site’s link upgrade.');
   return article;
@@ -174,12 +180,12 @@ async function loadProjects() {
   $('#projects-retry').disabled = true;
   showError('');
   try {
-    const {data,error} = await backend.client.from('claudrinth_projects').select('*').eq('owner_id',ownerId).eq('status','published').order('created_at',{ascending:false});
+    const {data,error} = await backend.client.from('claudrinth_projects').select('*').eq('owner_id',ownerId).in('status',['published','hidden']).order('created_at',{ascending:false});
     if (token !== generation || session?.user?.id !== ownerId) return;
     if (error) throw error;
     // Do not infer ownership from a field supplied by a form. The authenticated
     // query is restricted by owner and status, with database policies as the gate.
-    if (!Array.isArray(data) || data.some(row => row.owner_id !== ownerId || row.status !== 'published')) throw new Error('The service returned an unexpected project list. Please try again.');
+    if (!Array.isArray(data) || data.some(row => row.owner_id !== ownerId || !['published','hidden'].includes(row.status))) throw new Error('The service returned an unexpected project list. Please try again.');
     $('#projects-list').replaceChildren(...data.map(projectCard));
     $('#projects-count').textContent = `${data.length} ${data.length === 1 ? 'project' : 'projects'}`;
     $('#projects-empty').hidden = data.length !== 0;

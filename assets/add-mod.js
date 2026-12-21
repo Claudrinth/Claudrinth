@@ -1,7 +1,7 @@
-import {escapeHTML as e, loadContent, notify} from './shared.js?v=4.0.0';
-import {getBackend,MOD_BUCKET,ICON_BUCKET,MAX_MOD_BYTES,MAX_ICON_BYTES,readableBytes} from './backend.js?v=4.0.0';
-import {projectHref,siteURL} from './routes.js?v=4.0.0';
-import {CATEGORIES} from './categories.js?v=4.0.0';
+import {escapeHTML as e, loadContent, notify} from './shared.js?v=5.0.0';
+import {getBackend,MOD_BUCKET,ICON_BUCKET,MAX_MOD_BYTES,MAX_ICON_BYTES,readableBytes} from './backend.js?v=5.0.0';
+import {projectHref,siteURL} from './routes.js?v=5.0.0';
+import {CATEGORIES} from './categories.js?v=5.0.0';
 
 const $ = selector => document.querySelector(selector);
 const form = $('#upload-form');

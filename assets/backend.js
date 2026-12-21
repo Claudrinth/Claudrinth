@@ -1,6 +1,6 @@
 // Public upload service. Configuration contains only the browser publishable key.
-import {validateContent} from './shared.js?v=4.0.0';
-import {readRoute,validSlug} from './routes.js?v=4.0.0';
+import {validateContent} from './shared.js?v=5.0.0';
+import {readRoute,validSlug} from './routes.js?v=5.0.0';
 
 export const MOD_BUCKET = 'claudrinth-mods';
 export const ICON_BUCKET = 'claudrinth-icons';
@@ -30,7 +30,7 @@ export async function getBackend() {
     if (!response.ok) throw new Error('The upload configuration could not be loaded.');
     const config = checkBackendConfig(await response.json());
     if (!config) return null;
-    const {createClient} = await import('./vendor/supabase.js?v=4.0.0');
+    const {createClient} = await import('./vendor/supabase.js?v=5.0.0');
     const client = createClient(config.supabaseUrl,config.publishableKey,{
       auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:location.pathname.endsWith('/add-mod.html'),storageKey:`claudrinth.auth:${BASE.origin}${BASE.pathname}`},
       global:{headers:{'x-client-info':'claudrinth-web/4'}}
@@ -59,7 +59,7 @@ export function communityProject(row,config) {
   return {
     id:`community-${row.id}`,slug:validSlug(row.slug) ? row.slug : '',name:row.name,summary:row.summary,
     icon:row.icon_path ? publicFileURL(config,ICON_BUCKET,row.icon_path) : 'assets/mod-icon.svg',
-    author:row.author,featured:false,tags:row.tags || [],
+    author:row.author,featured:false,tags:row.tags || [],madeWithAI:!!row.made_with_ai,securityCheckedAt:row.security_checked_at || null,
     gameVersions:row.minecraft_versions,loaders:row.loaders,
     environment:row.environment,license:row.license,updated:date,
     description:{headline:row.name,intro:row.summary,sections:[{title:'About this mod',body:row.description,bullets:[]}]},

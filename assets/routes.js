@@ -1,5 +1,5 @@
 /* Clean project addresses; all earlier hash links remain readable. */
-const TABS = new Set(['description','gallery','changelog','versions']);
+const TABS = new Set(['description','gallery','changelog','versions','reviews']);
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COMMUNITY_PREFIX = 'community-';

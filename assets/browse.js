@@ -1,6 +1,6 @@
-import {escapeHTML as e, safeURL} from './shared.js?v=4.0.0';
-import {projectHref} from './routes.js?v=4.0.0';
-import {CATEGORIES,categoriesForProject,categoryForProject} from './categories.js?v=4.0.0';
+import {escapeHTML as e, safeURL} from './shared.js?v=5.0.0';
+import {projectHref} from './routes.js?v=5.0.0';
+import {CATEGORIES,categoriesForProject,categoryForProject} from './categories.js?v=5.0.0';
 
 const glyphs = {
   compass:'<circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/>',
@@ -21,7 +21,7 @@ const glyphs = {
 };
 const icon = (name,className='') => `<svg class="browse-icon ${className}" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[name] || glyphs.cube}</svg>`;
 
-export {CATEGORIES,categoriesForProject,categoryForProject} from './categories.js?v=4.0.0';
+export {CATEGORIES,categoriesForProject,categoryForProject} from './categories.js?v=5.0.0';
 const plural = (n,singular='mod',multiple=singular+'s') => `${n} ${n === 1 ? singular : multiple}`;
 const loadersFor = p => [...new Set((p.loaders?.length ? p.loaders : (p.versions || []).flatMap(v => v.loaders || [])))];
 const gamesFor = p => [...new Set((p.gameVersions?.length ? p.gameVersions : (p.versions || []).flatMap(v => v.gameVersions || [])))];

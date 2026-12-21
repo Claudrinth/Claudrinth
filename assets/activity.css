@@ -1,0 +1,20 @@
+.activity-summary{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;margin:10px 0 16px;font-size:14px;font-weight:650;color:var(--text)}
+.activity-summary>span{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:8px 11px}
+.activity-summary small{width:100%;color:var(--muted);font-weight:400;font-size:12px}
+.project-title .ai-badge{background:#473a21;color:#f7d993;border:1px solid #ae8740}
+.project-title .check-badge{background:#184c34;color:#adf3c7;border:1px solid #358c60}
+html[data-theme=light] .project-title .ai-badge{background:#fff0c7;color:#74530b;border-color:#bd943f}
+html[data-theme=light] .project-title .check-badge{background:#e1f5e9;color:#175a34;border-color:#479b65}
+.reviews-panel{padding:26px}.reviews-heading p{color:var(--muted);line-height:1.6}
+.reviews-list{display:grid;gap:12px;margin:22px 0}
+.review-card{border:1px solid var(--border);border-radius:12px;padding:17px;background:var(--surface-2)}
+.review-card>div{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.review-card p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;margin:10px 0}
+.review-stars{color:#e7ad3d;font-size:18px;letter-spacing:2px}
+.review-card .moderation-badge{font-size:11px;background:var(--surface);border:1px solid var(--border)}
+.reviews-panel form{border-top:1px solid var(--border);padding-top:22px;display:grid;gap:14px}
+.reviews-panel form[hidden]{display:none}
+.reviews-panel form label{display:grid;gap:8px;font-weight:650}
+.reviews-panel form select,.reviews-panel form textarea{padding:11px 12px;width:100%;max-width:100%;font-size:16px}
+.reviews-panel form button{justify-self:start}
+@media(max-width:650px){.reviews-panel{padding:18px}.activity-summary{gap:8px}.activity-summary>span{width:100%}}

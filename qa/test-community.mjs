@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
+const sql=read('backend/migrations/005_creator_reviews_moderation.sql');
+const admin=read('assets/admin.js');
+const app=read('assets/app.js');
+const activity=read('assets/activity.js');
+const owner=read('assets/creator-edit.js');
+const route=read('assets/routes.js');
+const bridge=read('404.html');
+let count=0;
+function test(name,fn){fn();count++;console.log('PASS',name);}
+test('admin role is held in private Supabase table',()=>assert.match(sql,/create table if not exists claudrinth_private\.admins/));
+test('moderation functions check admin allowlist',()=>{for(const name of ['moderate_claudrinth_project','moderate_claudrinth_review','admin_claudrinth_projects','admin_claudrinth_reviews','admin_claudrinth_log'])assert.match(sql,new RegExp(`create or replace function public\\.${name}\\([\\s\\S]*?if not public\\.is_claudrinth_admin\\(\\)`));});
+test('anonymous download records are limited by token and project',()=>{assert.match(sql,/created_at>now\(\)-interval '60 seconds'/);assert.match(sql,/v_total<100/);assert.match(sql,/grant execute on function public\.record_claudrinth_download\(uuid,uuid\) to anon,authenticated/);});
+test('review identity derives from signed-in user and limits to one account per project',()=>{assert.match(sql,/unique\(project_id,reviewer_id\)/);assert.match(sql,/v_user uuid:=auth\.uid\(\)/);assert.match(sql,/moderator_review=excluded\.moderator_review/);});
+test('review moderator can hide but no anonymous write grant exists',()=>{assert.match(sql,/moderate_claudrinth_review/);assert.doesNotMatch(sql,/grant (insert|update|delete) on public\.claudrinth_reviews to anon/i);});
+test('edit function rejects unauthorized fields',()=>assert.match(sql,/This field cannot be edited/));
+test('security badge cannot be granted by creator edit',()=>{assert.doesNotMatch(owner,/security_checked_at/);assert.match(sql,/p_action='security_checked'/);assert.match(sql,/Record the actual scan\/check evidence/);});
+test('stats label click attempts not completed transfers',()=>{assert.match(activity,/download click/);assert.match(read('COMMUNITY-UPDATE.md'),/not confirmed successful file transfers/i);});
+test('review tab routes through clean links and GH Pages bridge',()=>{assert.match(route,/'reviews'/);assert.match(bridge,/changelog\|versions\|reviews/);assert.match(app,/tabs = \['description','gallery','changelog','versions','reviews'\]/);});
+test('admin actions have reason and audit trail',()=>{assert.match(admin,/Reason for this action/);assert.match(sql,/insert into claudrinth_private\.moderation_log/);});
+console.log(`${count} new feature checks passed.`);
