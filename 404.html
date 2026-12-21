@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Opening Claudrinth</title>
+  <style>html{color-scheme:dark;font:16px/1.6 system-ui,sans-serif;background:#0d1211;color:#eff7f3}body{max-width:36rem;margin:12vh auto;padding:2rem}a{color:#80eab7}h1{line-height:1.2}</style>
+</head>
+<body>
+  <h1 id="title">Page not found</h1>
+  <p id="message">This address is not available. Browse the categories to find a project.</p>
+  <a id="home" href="/Claudrinth/">Browse Claudrinth</a>
+  <noscript><p>JavaScript is required to open project links on this GitHub Pages site.</p></noscript>
+  <script>
+  (() => {
+    // GitHub Pages serves this file for deep links. Only known local routes are
+    // forwarded; the index bootstrap restores their original short address.
+    const match = /^(\/(?:[^/]+\/)?)project\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(description|gallery|changelog|versions))?\/?$/.exec(location.pathname);
+    if (!match || match[2].length < 3 || match[2].length > 40) return;
+    const root = new URL(match[1],location.origin);
+    if (root.origin !== location.origin) return;
+    document.getElementById('home').href = root.href;
+    document.getElementById('title').textContent = 'Opening your project…';
+    document.getElementById('message').textContent = 'Taking you to the project page.';
+    const destination = new URL(root);
+    destination.search = location.search;
+    destination.hash = location.hash;
+    destination.searchParams.set('__claudrinth_route','project/'+match[2]+(match[3] ? '/'+match[3] : ''));
+    location.replace(destination.href);
+  })();
+  </script>
+</body>
+</html>

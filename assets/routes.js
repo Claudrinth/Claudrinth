@@ -1,8 +1,16 @@
-/* Short, reversible project links. UUIDs are encoded, never truncated. */
+/* Clean project addresses; all earlier hash links remain readable. */
 const TABS = new Set(['description','gallery','changelog','versions']);
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COMMUNITY_PREFIX = 'community-';
+const SITE_BASE = new URL('../',import.meta.url);
+
+export const validSlug = value => typeof value === 'string' && value.length >= 3 && value.length <= 40 && SLUG.test(value);
+
+// Derive paths from this module, never from the current /project/... address.
+export function siteURL(path = '',base = SITE_BASE) {
+  return new URL(path,base).href;
+}
 
 function encodeUUID(uuid) {
   const hex = uuid.replaceAll('-','');
@@ -37,10 +45,31 @@ export function projectHash(projectId,tab = 'description') {
   return `#m/${token}${activeTab === 'description' ? '' : '/'+activeTab}`;
 }
 
-// Relative to the site's root/index or root-level add-mod page; preserves a
-// GitHub Pages repository subpath and removes index.html from shared links.
-export function projectHref(projectId,tab = 'description') {
-  return './'+projectHash(projectId,tab);
+// Passing a project object uses its registered, unique address. Projects from an
+// older database still have working compact links until the migration is run.
+export function projectHref(project,tab = 'description',base = SITE_BASE) {
+  const activeTab = TABS.has(tab) ? tab : 'description';
+  if (project && typeof project === 'object' && validSlug(project.slug)) {
+    return siteURL(`project/${project.slug}${activeTab === 'description' ? '' : '/'+activeTab}`,base);
+  }
+  return siteURL(projectHash(typeof project === 'object' ? project.id : project,activeTab),base);
+}
+
+// The base parameter also makes root-domain and repository installs testable.
+export function readRoute(href = globalThis.location?.href,base = SITE_BASE) {
+  let url,root;
+  try { url = new URL(href,base); root = new URL(base); }
+  catch { return {kind:'not-found'}; }
+  if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname)) return {kind:'not-found'};
+  let path = url.pathname.slice(root.pathname.length).replace(/\/$/,'');
+  if (!path || path === 'index.html') return parseRoute(url.hash);
+  const parts = path.split('/');
+  try { for (let i=0;i<parts.length;i++) parts[i]=decodeURIComponent(parts[i]); }
+  catch { return {kind:'not-found'}; }
+  if (parts[0] !== 'project' || parts.length < 2 || parts.length > 3 || !validSlug(parts[1])) return {kind:'not-found'};
+  const tab = parts.length === 3 ? parts[2] : 'description';
+  if (!TABS.has(tab)) return {kind:'not-found'};
+  return {kind:'project',slug:parts[1],tab,legacy:false};
 }
 
 export function categoryHash(category) {

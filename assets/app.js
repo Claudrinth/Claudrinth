@@ -1,8 +1,8 @@
-import {escapeHTML as e, safeURL, loadContent, githubURL, notify} from './shared.js';
-import {loadCommunityProjects, loadCommunityProject} from './backend.js';
-import {parseRoute, projectHash, projectHref, categoryHash} from './routes.js';
-import {mountBrowse, CATEGORIES} from './browse.js';
-import {getPreference, setPreference} from './privacy.js';
+import {escapeHTML as e, safeURL, loadContent, githubURL, notify} from './shared.js?v=4.0.0';
+import {loadCommunityProjects, loadCommunityProject, loadCommunityProjectBySlug} from './backend.js?v=4.0.0';
+import {readRoute, projectHref, categoryHash, siteURL} from './routes.js?v=4.0.0';
+import {mountBrowse, CATEGORIES} from './browse.js?v=4.0.0';
+import {getPreference, setPreference} from './privacy.js?v=4.0.0';
 
 const icons = {
   download: '<path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/>',
@@ -33,7 +33,9 @@ let communityState = {loading:true,configured:false,hasMore:false,error:''};
 let browseView = null;
 const pendingProjects = new Map();
 const missingProjects = new Set();
-const failedProjects = new Set();
+const failedProjects = new Map();
+const resolvedSlugs = new Map();
+const isDemoProject = project => project.versions?.length && project.versions.every(version => version.demo === true);
 let saved = readSaved();
 const app = document.querySelector('#app');
 
@@ -76,10 +78,16 @@ function setTheme(theme,remember = true) {
   if (remember) setPreference('claudrinth.theme',theme);
 }
 
+function navigate(href,replace = false) {
+  const next = new URL(href,siteURL());
+  if (next.origin !== location.origin) return;
+  if (next.href !== location.href) history[replace ? 'replaceState' : 'pushState'](null,'',next);
+  route();
+}
+
 function changeRoute(projectId, tab = 'description') {
-  const next = projectHash(projectId,tab);
-  if (location.hash === next) route();
-  else location.hash = next;
+  const project = content.projects.find(item => item.id === projectId);
+  navigate(projectHref(project || projectId,tab));
 }
 
 function closeBrowse() {
@@ -90,11 +98,9 @@ function closeBrowse() {
 function browse(category = '') {
   currentProject = null;
   document.body.dataset.view = 'browse';
-  const options = {site:content.site,projects:content.projects,category,communityState,savedIds:saved,
+  const options = {site:content.site,projects:content.projects.filter(project => !isDemoProject(project)),category,communityState,savedIds:saved,
     onCategory:next => {
-      const hash = next ? categoryHash(next) : '';
-      if (location.hash === hash) route();
-      else location.hash = hash;
+      navigate(siteURL(next ? categoryHash(next) : ''));
     }};
   if (browseView) browseView.update(options);
   else browseView = mountBrowse(app,options);
@@ -112,7 +118,7 @@ function routeMessage(title,message,loading = false) {
 }
 
 function route() {
-  const requested = parseRoute(location.hash);
+  const requested = readRoute();
   if (requested.kind === 'category' && !CATEGORIES.some(category => category.id === requested.category)) {
     routeMessage('Category not found','Choose one of the available categories to explore the library.');
     return;
@@ -125,30 +131,43 @@ function route() {
     routeMessage('Page not found','This link is incomplete or no longer available. Find a mod in the category browser.');
     return;
   }
+  // Old template bookmarks are landing-page links now, never a default demo.
+  const demo = content.projects.find(project => isDemoProject(project) &&
+    (project.id === requested.projectId || project.id === requested.slug || (project.slug && project.slug === requested.slug)));
+  if (demo) { navigate(siteURL(),true); return; }
   const id = requested.projectId;
-  const project = content.projects.find(p => p.id === id);
+  const key = requested.slug ? 'slug:'+requested.slug : 'id:'+id;
+  const project = content.projects.find(item => requested.slug ?
+    item.slug === requested.slug || item.id === resolvedSlugs.get(requested.slug) : item.id === id);
   if (!project) {
-    const community = id.startsWith('community-');
+    const community = !!requested.slug || id?.startsWith('community-');
     if (community && communityState.loading) {
       routeMessage('Loading your mod…','Checking the community catalogue.',true);
       return;
     }
-    if (community && communityState.configured && !missingProjects.has(id) && !failedProjects.has(id)) {
+    if (community && communityState.configured && !missingProjects.has(key) && !failedProjects.has(key)) {
       routeMessage('Loading your mod…','Finding the project behind this link.',true);
-      if (!pendingProjects.has(id)) {
-        const pending = loadCommunityProject(id).then(found => {
-          if (found && !content.projects.some(p => p.id === found.id)) content.projects.push(found);
-          if (!found) missingProjects.add(id);
-        }).catch(() => failedProjects.add(id)).finally(() => {
-          pendingProjects.delete(id);
-          if (parseRoute(location.hash).projectId === id) route();
+      if (!pendingProjects.has(key)) {
+        const lookup = requested.slug ? loadCommunityProjectBySlug(requested.slug) : loadCommunityProject(id);
+        const pending = lookup.then(found => {
+          if (found) {
+            const existing = content.projects.findIndex(item => item.id === found.id);
+            if (existing < 0) content.projects.push(found);
+            else content.projects[existing] = found;
+            if (requested.slug) resolvedSlugs.set(requested.slug,found.id);
+          } else missingProjects.add(key);
+        }).catch(error => failedProjects.set(key,error.message)).finally(() => {
+          pendingProjects.delete(key);
+          const active = readRoute();
+          if (active.slug === requested.slug && active.projectId === id) route();
         });
-        pendingProjects.set(id,pending);
+        pendingProjects.set(key,pending);
       }
       return;
     }
-    const unavailable = community && (communityState.error || failedProjects.has(id));
-    routeMessage(unavailable ? 'Community mods are temporarily unavailable' : 'Project not found',unavailable ? 'Please refresh and try again shortly.' : 'This project may have been removed, or the link may be incorrect.');
+    const unavailable = community && (communityState.error || failedProjects.has(key));
+    routeMessage(unavailable ? 'This project is temporarily unavailable' : 'Project not found',
+      unavailable ? (failedProjects.get(key) || 'Please refresh and try again shortly.') : 'This project may have been removed, or the link may be incorrect.');
     return;
   }
   const tab = requested.tab;
@@ -162,7 +181,8 @@ function route() {
     window.scrollTo({top:0,behavior:'instant'});
   }
   activateTab(tab);
-  if (requested.legacy) history.replaceState(null,'',new URL(projectHref(id,tab),location.href));
+  const canonical = new URL(projectHref(project,tab));
+  if (canonical.pathname !== location.pathname || canonical.hash !== location.hash) history.replaceState(null,'',canonical);
   document.title = `${project.name} — ${content.site.name}`;
   const description = document.querySelector('meta[name="description"]');
   if (description) description.content = [project.summary,content.site.description].filter(Boolean).join(' ');
@@ -229,7 +249,7 @@ function sidebar(project) {
     ${project.links?.length || repository ? `<section class="sidebar-card panel"><h2>Links</h2><div class="link-list">${(project.links || []).map(link => externalLink(link.url,link.label)).join('')}${repository ? externalLink(repository,'Site repository') : ''}</div></section>` : ''}
     <section class="sidebar-card panel"><h2>Tags</h2><div class="tag-list">${pills(project.tags) || '<span class="small muted">No tags yet</span>'}</div></section>
     <section class="sidebar-card panel"><h2>Creator</h2><div class="creator"><span class="avatar">${e(project.author.trim().charAt(0).toUpperCase())}</span><div><strong>${e(project.author)}</strong><span class="small muted">Project owner</span></div></div></section>
-    <section class="sidebar-card panel"><h2>Details</h2><dl class="detail-list"><div><dt>Licence</dt><dd>${e(project.license || 'Not specified')}</dd></div><div><dt>Updated</dt><dd>${e(formatDate(project.updated || project.versions[0].date))}</dd></div><div><dt>Project link</dt><dd>${e(projectHash(project.id).slice(1))}</dd></div></dl></section>`;
+    <section class="sidebar-card panel"><h2>Details</h2><dl class="detail-list"><div><dt>Licence</dt><dd>${e(project.license || 'Not specified')}</dd></div><div><dt>Updated</dt><dd>${e(formatDate(project.updated || project.versions[0].date))}</dd></div><div><dt>Project link</dt><dd>${e(project.slug ? 'project/'+project.slug : 'Community project')}</dd></div></dl></section>`;
 }
 
 function activateTab(tab) {
@@ -338,13 +358,12 @@ function openGallery(index) {
 function openDiscover() {
   if (!content) return;
   const wasProject = !!currentProject;
-  if (location.hash) location.hash = '';
-  else route();
+  navigate(siteURL());
   if (wasProject) window.scrollTo({top:0,behavior:'instant'});
 }
 
 async function shareProject() {
-  const url = new URL(projectHref(currentProject.id,currentTab),location.href);
+  const url = new URL(projectHref(currentProject,currentTab));
   try { await navigator.clipboard.writeText(url.href); notify('Project link copied.'); }
   catch {
     const dialog = showDialog('Share this project',`<label for="share-url">Copy this link</label><input class="search-input" id="share-url" type="text" readonly value="${e(url.href)}">`,'<button type="button" class="btn secondary" data-close>Done</button>');
@@ -364,6 +383,18 @@ document.addEventListener('click',event => {
   else if (target.dataset.action === 'share' && currentProject) shareProject();
   else if (target.dataset.action === 'reset-filters') { document.querySelectorAll('.filters select').forEach(select => { select.value = ''; }); filterVersions(); }
 });
+// Preserve normal browser behavior for new tabs, downloads and external links.
+document.addEventListener('click',event => {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !content) return;
+  const link = event.target.closest('a[href]');
+  if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+  const destination = new URL(link.href,siteURL());
+  if (destination.origin !== location.origin || destination.search) return;
+  const requested = readRoute(destination.href);
+  if (!['home','category','project'].includes(requested.kind)) return;
+  event.preventDefault();
+  navigate(destination.href);
+});
 document.addEventListener('keydown',event => {
   if (event.target.getAttribute('role') !== 'tab' || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
   event.preventDefault();
@@ -376,6 +407,7 @@ document.addEventListener('keydown',event => {
   document.querySelector(`#tab-${tabs[index]}`).focus();
 });
 window.addEventListener('hashchange',() => { if (content && location.hash !== '#app') route(); });
+window.addEventListener('popstate',() => { if (content) route(); });
 window.addEventListener('claudrinth:consentchange',() => {
   saved = readSaved();
   setTheme(getPreference('claudrinth.theme') === 'light' ? 'light' : 'dark',false);

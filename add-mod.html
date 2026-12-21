@@ -7,16 +7,17 @@
   <meta name="description" content="Share your Minecraft mod with the Claudrinth community.">
   <title>Add a Mod · Claudrinth</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-  <link rel="stylesheet" href="assets/styles.css">
-  <link rel="stylesheet" href="assets/add-mod.css">
-  <link rel="stylesheet" href="assets/privacy.css">
-  <link rel="stylesheet" href="assets/redesign.css">
-  <script type="module" src="assets/privacy.js"></script>
-  <script type="module" src="assets/add-mod.js"></script>
+  <link rel="stylesheet" href="assets/styles.css?v=4.0.0">
+  <link rel="stylesheet" href="assets/add-mod.css?v=4.0.0">
+  <link rel="stylesheet" href="assets/privacy.css?v=4.0.0">
+  <link rel="stylesheet" href="assets/redesign.css?v=4.0.0">
+  <link rel="stylesheet" href="assets/projects.css?v=4.0.0">
+  <script type="module" src="assets/privacy.js?v=4.0.0"></script>
+  <script type="module" src="assets/add-mod.js?v=4.0.0"></script>
 </head>
 <body class="add-mod-page">
   <a class="skip-link" href="#upload-main">Skip to upload</a>
-  <header class="site-header"><div class="container header-inner upload-header"><a class="brand" href="./index.html"><img src="assets/favicon.svg" width="32" height="32" alt=""><span data-site-name>Claudrinth</span></a><nav class="upload-header-nav" aria-label="Main navigation"><a href="./index.html">Browse mods</a><a class="current" href="./add-mod.html" aria-current="page">Add a Mod</a></nav></div></header>
+  <header class="site-header"><div class="container header-inner upload-header"><a class="brand" href="./"><img src="assets/favicon.svg" width="32" height="32" alt=""><span data-site-name>Claudrinth</span></a><nav class="upload-header-nav" aria-label="Main navigation"><a href="./">Browse mods</a><a class="current" href="./add-mod.html" aria-current="page">Add a Mod</a><a href="projects.html">My mods</a></nav></div></header>
   <main class="container upload-main" id="upload-main" tabindex="-1">
     <div class="upload-intro"><div><p class="eyebrow">MADE BY YOU. PLAYED BY EVERYONE.</p><h1>Add a Mod</h1><p>Give your creation a home. Add your file, tell players about it, and share your next release.</p></div><div class="upload-intro-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m12 3 9 5v9l-9 5-9-5V8zM3 8l9 5 9-5M12 13v9M7.5 5.5l9 5"/></svg></div></div>
     <section class="upload-setup panel" id="setup-notice" role="status"><div class="upload-notice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></svg></div><div><h2>Mod uploads are not connected yet.</h2><p>The site owner needs to finish upload setup. Please check back soon.</p></div></section>
@@ -34,6 +35,7 @@
           <div class="upload-fields">
             <div class="upload-field"><label for="mod-name">Mod name <span class="required-mark" aria-hidden="true">*</span></label><input id="mod-name" name="name" type="text" maxlength="80" placeholder="Your mod’s name" required></div>
             <div class="upload-field"><label for="mod-author">Creator name <span class="required-mark" aria-hidden="true">*</span></label><input id="mod-author" name="author" type="text" maxlength="60" placeholder="Your name or creator alias" required></div>
+            <div class="upload-field full upload-address-field"><label for="mod-slug">Project address <span class="optional-label">Optional</span></label><div class="address-input-row"><input id="mod-slug" name="slug" type="text" minlength="3" maxlength="40" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="my-awesome-mod" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="mod-slug-help mod-slug-preview mod-slug-status"><span id="mod-slug-length" class="address-length" aria-hidden="true">0/40</span></div><output id="mod-slug-preview" class="address-preview" for="mod-slug"></output><p class="address-help" id="mod-slug-help">Choose 3–40 lowercase letters or numbers, with single hyphens between words. Leave blank to let the site choose. You can change it later in My mods.</p><div class="address-actions"><button class="btn secondary" id="check-mod-slug" type="button">Check availability</button><button class="address-auto-button" id="auto-mod-slug" type="button">Use automatic address</button></div><p id="mod-slug-status" class="address-feedback" role="status" aria-live="polite"></p></div>
             <div class="upload-field full"><label for="mod-summary">Short description <span class="required-mark" aria-hidden="true">*</span></label><input id="mod-summary" name="summary" type="text" maxlength="280" placeholder="What does your mod add to Minecraft?" required><p class="field-hint">A sentence players can scan. Up to 280 characters.</p></div>
             <div class="upload-field full"><label for="mod-description">Full description <span class="required-mark" aria-hidden="true">*</span></label><textarea id="mod-description" name="description" rows="7" maxlength="10000" placeholder="Describe the features, dependencies, and how to install your mod." required></textarea><p class="field-hint">Use plain text. Include any required dependencies and installation steps.</p></div>
             <div class="upload-field"><label for="mod-category">Category</label><select id="mod-category" name="category"><option value="">Automatic from tags</option></select><p class="field-hint">Help players find your mod in the category browser.</p></div>

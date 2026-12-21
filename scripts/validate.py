@@ -169,7 +169,9 @@ class Validator:
 
     def run(self) -> None:
         required_files = (
-            "index.html", "editor.html", "content.json", ".nojekyll",
+            "index.html", "404.html", "editor.html", "content.json", ".nojekyll",
+            "projects.html", "assets/boot.js", "assets/projects.js", "assets/projects.css",
+            "backend/migrations/004_project_slugs.sql",
             "assets/app.js", "assets/shared.js", "assets/styles.css",
             "assets/editor.js", "add-mod.html", "assets/add-mod.js",
             "assets/add-mod.css", "assets/backend.js", "assets/vendor/supabase.js",

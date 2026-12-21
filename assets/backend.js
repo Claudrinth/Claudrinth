@@ -1,6 +1,6 @@
 // Public upload service. Configuration contains only the browser publishable key.
-import {validateContent} from './shared.js';
-import {parseRoute} from './routes.js';
+import {validateContent} from './shared.js?v=4.0.0';
+import {readRoute,validSlug} from './routes.js?v=4.0.0';
 
 export const MOD_BUCKET = 'claudrinth-mods';
 export const ICON_BUCKET = 'claudrinth-icons';
@@ -30,10 +30,10 @@ export async function getBackend() {
     if (!response.ok) throw new Error('The upload configuration could not be loaded.');
     const config = checkBackendConfig(await response.json());
     if (!config) return null;
-    const {createClient} = await import('./vendor/supabase.js');
+    const {createClient} = await import('./vendor/supabase.js?v=4.0.0');
     const client = createClient(config.supabaseUrl,config.publishableKey,{
       auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:location.pathname.endsWith('/add-mod.html'),storageKey:`claudrinth.auth:${BASE.origin}${BASE.pathname}`},
-      global:{headers:{'x-client-info':'claudrinth-web/2'}}
+      global:{headers:{'x-client-info':'claudrinth-web/4'}}
     });
     return {client,config};
   })();
@@ -57,7 +57,7 @@ export function communityProject(row,config) {
   if (!row || row.status !== 'published' || !/^[0-9a-f-]{36}$/i.test(row.id)) throw new Error('Invalid community project.');
   const date = String(row.published_at || row.created_at).slice(0,10);
   return {
-    id:`community-${row.id}`,name:row.name,summary:row.summary,
+    id:`community-${row.id}`,slug:validSlug(row.slug) ? row.slug : '',name:row.name,summary:row.summary,
     icon:row.icon_path ? publicFileURL(config,ICON_BUCKET,row.icon_path) : 'assets/mod-icon.svg',
     author:row.author,featured:false,tags:row.tags || [],
     gameVersions:row.minecraft_versions,loaders:row.loaders,
@@ -95,6 +95,22 @@ export async function loadCommunityProject(projectId) {
   return project;
 }
 
+// Resolves current names and retained aliases, including mods outside the feed.
+export async function loadCommunityProjectBySlug(slug) {
+  if (!validSlug(slug)) return null;
+  const backend = await getBackend();
+  if (!backend) return null;
+  const result = await backend.client.rpc('resolve_claudrinth_project_slug',{p_slug:slug});
+  if (result.error) {
+    const missing = result.error.code === 'PGRST202' || /schema cache|does not exist/i.test(result.error.message || '');
+    throw new Error(missing ? 'The site owner needs to run the project-address update in Supabase.' : 'This community mod could not be loaded. Please try again shortly.');
+  }
+  if (!result.data) return null;
+  const project = communityProject(result.data,backend.config);
+  validateCommunityProjects([project]);
+  return project;
+}
+
 export async function loadCommunityProjects() {
   const backend = await getBackend();
   if (!backend) return {configured:false,projects:[],hasMore:false};
@@ -103,7 +119,7 @@ export async function loadCommunityProjects() {
   const result = await client.from('claudrinth_projects').select('*').eq('status','published').order('published_at',{ascending:false}).order('id',{ascending:false}).range(0,250);
   if (result.error) throw new Error('Community mods could not be loaded. Please try again shortly.');
   const rows = (result.data || []).slice(0,250);
-  const requested = parseRoute(location.hash).projectId;
+  const requested = readRoute().projectId;
   if (requested?.startsWith('community-')) {
     const id = requested.slice('community-'.length);
     if (/^[0-9a-f-]{36}$/i.test(id) && !rows.some(row => row.id === id)) {

@@ -1,6 +1,6 @@
-import {escapeHTML as e, safeURL} from './shared.js';
-import {projectHref} from './routes.js';
-import {CATEGORIES,categoriesForProject,categoryForProject} from './categories.js';
+import {escapeHTML as e, safeURL} from './shared.js?v=4.0.0';
+import {projectHref} from './routes.js?v=4.0.0';
+import {CATEGORIES,categoriesForProject,categoryForProject} from './categories.js?v=4.0.0';
 
 const glyphs = {
   compass:'<circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/>',
@@ -21,7 +21,7 @@ const glyphs = {
 };
 const icon = (name,className='') => `<svg class="browse-icon ${className}" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[name] || glyphs.cube}</svg>`;
 
-export {CATEGORIES,categoriesForProject,categoryForProject} from './categories.js';
+export {CATEGORIES,categoriesForProject,categoryForProject} from './categories.js?v=4.0.0';
 const plural = (n,singular='mod',multiple=singular+'s') => `${n} ${n === 1 ? singular : multiple}`;
 const loadersFor = p => [...new Set((p.loaders?.length ? p.loaders : (p.versions || []).flatMap(v => v.loaders || [])))];
 const gamesFor = p => [...new Set((p.gameVersions?.length ? p.gameVersions : (p.versions || []).flatMap(v => v.gameVersions || [])))];
@@ -45,7 +45,7 @@ function card(project,index) {
   const safeIcon = safeURL(project.icon) || 'assets/mod-icon.svg';
   return `<article class="mod-card" style="--card-delay:${Math.min(index,8)*35}ms">
     <div class="mod-card-top"><img class="mod-card-icon" src="${e(safeIcon)}" width="64" height="64" alt="" loading="lazy"><div class="mod-card-badges">${latest?.demo ? '<span class="badge template-badge">Template</span>' : `<span class="mod-category-label">${e(category.name)}</span>`}</div></div>
-    <h3><a class="mod-card-link" href="${e(projectHref(project.id))}">${e(project.name)}</a></h3>
+    <h3><a class="mod-card-link" href="${e(projectHref(project))}">${e(project.name)}</a></h3>
     <p class="mod-card-summary">${e(project.summary)}</p>
     <p class="mod-card-author">${icon('user')}<span>by <strong>${e(project.author || 'Independent creator')}</strong></span></p>
     <div class="mod-card-tags">${loaders.slice(0,3).map(l => `<span class="mod-loader">${e(l)}</span>`).join('')}${loaders.length > 3 ? `<span class="mod-loader">+${loaders.length-3}</span>` : ''}</div>

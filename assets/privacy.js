@@ -1,5 +1,5 @@
 /* Claudrinth browser-storage choices. Sign-in storage is never removed here. */
-import {notify} from './shared.js';
+import {notify} from './shared.js?v=4.0.0';
 
 const BASE = new URL('../',import.meta.url);
 const CONSENT_KEY = `claudrinth.consent.v1:${BASE.pathname}`;

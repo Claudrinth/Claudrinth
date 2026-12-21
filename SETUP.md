@@ -2,48 +2,59 @@
 
 Your website address is **<https://claudrinth.github.io/Claudrinth/>**. The repository is `claudrinth/Claudrinth`; preserve the capital **C** in its path.
 
-This UI update adds a category homepage, refreshed typography and animation, shorter project links and cookie choices. **If your uploads and sign-in already work, keep the existing backend configuration. No Supabase SQL or authentication setup needs to be repeated.**
+This update fixes the category homepage, light-mode readability and cookie entry point, and adds editable clean addresses for community mods. **For an existing working site, run the supplied address migration and keep your existing backend configuration, GitHub sign-in provider and storage setup.**
 
-For a quick Windows update, use [UI-UPDATE.md](UI-UPDATE.md). The later backend sections in this guide are for new installations.
+For the exact Windows update steps, use [LINKS-UPDATE.md](LINKS-UPDATE.md). The later backend setup sections in this guide are for new installations.
 
 ## 1. Update the site you already uploaded
 
-1. Extract `Claudrinth-UI-Update.zip` on your computer. This update package leaves out `backend.json`, `content.json`, existing downloads and backend SQL so your working configuration and content are preserved. Use the full template ZIP only when starting a new site.
-2. Open your local Git repository—the folder containing your existing `index.html` and `.git` folder.
-3. Copy the extracted files and folders into that folder, preserving their structure and allowing the updated files to replace the old ones. Keep `index.html` directly at the repository root.
-4. Keep your existing `backend.json`, `content.json` and downloads. Do not replace your working configuration with the full template's blank defaults.
-5. In Git Bash, run:
+1. Extract **Claudrinth-Links-Fix-Update.zip**.
+2. In your existing Supabase project’s **SQL Editor**, run the entire `backend/migrations/004_project_slugs.sql` file. **Success. No rows returned** is the expected result. This adds project addresses while preserving existing uploads and owners.
+3. Open your actual local Git clone—the folder containing the existing website and hidden `.git` directory. In Windows Command Prompt, this is normally:
 
-```bash
+```cmd
+cd /d "%USERPROFILE%\Downloads\Claudrinth"
+git status
+```
+
+4. When the working tree is clean, run `git pull --ff-only` before copying the update, to bring in edits made directly on GitHub. Keep and resolve any uncommitted changes first.
+5. Copy the extracted files and folders into the clone, keeping the directory structure. `index.html` and **`404.html`** must be directly at the publishing root.
+6. Keep your working `backend.json`, `content.json`, downloads, vendor libraries and images. The update ZIP excludes those files; it includes the small SQL migration above.
+7. Review, commit and push:
+
+```cmd
 git add -A
-git commit -m "Refresh Claudrinth browsing and design"
+git commit -m "Fix homepage, cookies and editable project links"
 git push
 ```
 
-6. Wait for the Pages deployment to finish, then refresh the website.
+Wait for Pages to deploy the latest commit, then open the root site and press **Ctrl + F5**. The extracted ZIP folder is not a Git repository; running Git there causes the “not a git repository” error. See [LINKS-UPDATE.md](LINKS-UPDATE.md) for the `xcopy` command and verification checklist.
 
-The extracted update folder is not a Git repository. Run those commands inside the cloned repository that has a `.git` directory. If you edited files directly on GitHub since the last local push, start with `git status`; when the working tree is clean, run `git pull --ff-only` before copying the update. See [UI-UPDATE.md](UI-UPDATE.md) for the exact Windows commands.
-
-You can also upload the extracted files through GitHub’s **Add file → Upload files** screen and commit the changes there. Include `editor.html` and `assets/editor.js` from this update: they are retired stubs that disable the old editor even when you copy files over the old template.
-
-The previous **Manage site** page remains retired. Website wording is maintained directly in GitHub.
+Alternatively, use GitHub’s **Add file → Upload files** screen to upload the extracted contents, including nested `assets/` and `backend/` files and root-level `404.html`. Commit to the publishing branch. Keep the retired `editor.html` and `assets/editor.js` stubs included in the update so old public editor entry points remain disabled. Website wording is maintained directly in GitHub.
 
 ### What changes in the interface
 
-The root website address opens a category browser. Visitors can search mod names, summaries, creators and tags; filter by category or loader; show saved mods; and sort by **Recently updated** or **Name A–Z**. Choosing a project opens its individual mod page. Existing uploads are loaded from the same Supabase project.
+The root website address opens a category browser. Visitors can search mod names, summaries, creators and tags; filter by category or loader; show saved mods; and sort by **Recently updated** or **Name A–Z**. Choosing a project opens its individual mod page. Existing uploads are loaded from the same Supabase project. Projects whose every version is marked `demo: true` are excluded from public browsing, and their old links return to the category homepage. If no real projects exist yet, the catalog shows an empty state. Your `content.json` is preserved.
 
-Category placement comes from the project's existing tags. Tags such as `Adventure`, `World generation`, `Technology`, `Magic`, `Performance` and `Utility` match their category; related tags are mapped in `assets/browse.js`. A mod can match more than one category. Unmatched tags appear under **More mods**. No new database category field is required.
+Category placement comes from the project's existing tags. Tags such as `Adventure`, `World generation`, `Technology`, `Magic`, `Performance` and `Utility` match their category; related tags are mapped in `assets/categories.js`. A mod can match more than one category. Unmatched tags appear under **More mods**. No new database category field is required.
 
-The redesign uses a locally hosted Manrope font and interface animations. Reduced-motion preferences disable nonessential movement. The first-visit banner offers **Accept cookies**, **Essential only** and **Settings**. Optional preferences control whether the theme and saved mods are remembered between visits; essential sign-in and consent storage stay available. **Cookie settings** in the footer reopens the choices, and `privacy.html` explains browser storage. This update adds no analytics or tracking scripts.
+The redesign uses a locally hosted Manrope font and interface animations. Reduced-motion preferences disable nonessential movement. Cookie controls load independently of the main app. The first-visit banner offers **Accept cookies**, **Essential only** and **Settings**. Optional preferences control whether the theme and saved mods are remembered between visits; essential sign-in and consent storage stay available. **Cookie settings** in the footer reopens the choices, and `privacy.html` explains browser storage. A saved acceptance or refusal is respected until it expires; use a private window to check the first-visit prompt. This update adds no analytics or tracking scripts.
 
 ### Short project addresses
 
-- A static project uses `https://claudrinth.github.io/Claudrinth/#m/starter-mod`.
-- A community project uses a compact ID, for example `https://claudrinth.github.io/Claudrinth/#m/~Ej5FZ-ibEtOkVkJmFBdAAA`.
-- A specific tab adds `/versions`, `/gallery` or `/changelog`.
-- Existing `#project=…&tab=…` links remain supported.
+Uploaded community mods use a readable address such as:
 
-The compact community code stores the complete existing project ID. There is no database migration and no change to ownership or download files. Use the project's Share button to copy its current short address. The `#` routing works under GitHub Pages without server rewrite configuration.
+```text
+https://claudrinth.github.io/Claudrinth/project/fabric-api
+```
+
+The portion after `/project/` is the project address, also called its slug. On **Add a Mod**, choose an available address. Later, sign in with the uploading account and open **My mods** to change it. It must be 3–40 characters, using lowercase letters, numbers and single hyphens between words. No leading or trailing hyphens are allowed. Length, format, ownership and uniqueness are enforced by the database when saving.
+
+The migration assigns addresses to existing uploads. If a name is already reserved, the automatic address receives a suffix. Changing an address retains its previous addresses for the same project, so old links keep working and another mod cannot claim them. The editor changes the address, not the stored release file.
+
+Specific tabs add `/versions`, `/gallery` or `/changelog`. Existing community `#m/~…` and `#project=…&tab=…` links still open and switch to the current address when available. Real static projects maintained in `content.json` keep compact links such as `#m/better-tools`; their IDs are edited in GitHub rather than My mods.
+
+**Keep `404.html` beside `index.html`.** GitHub Pages is static hosting: on a direct visit or refresh, the project path first receives the custom 404 response. Its script redirects to the homepage, whose boot script restores the clean project path. JavaScript is required, and HTTP-only clients may observe the first 404. This supports a root-domain site or a single repository subdirectory such as `/Claudrinth/`; it is not a native server rewrite. See [LINKS-UPDATE.md](LINKS-UPDATE.md) and GitHub’s [custom 404 documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-custom-404-page-for-your-github-pages-site).
 
 ## 2. GitHub Pages settings
 
@@ -71,7 +82,7 @@ GitHub supports uploading files and folders in its [file upload screen](https://
 
 ## 3. Enable Add a Mod uploads
 
-**For a new installation only. Skip this section when uploads already work.** The UI update does not require rerunning `backend/schema.sql`, creating new buckets or changing the GitHub provider.
+**For a new installation only. Skip this section when uploads already work.** Existing sites need only `backend/migrations/004_project_slugs.sql` for the new addresses; keep their current buckets and GitHub provider. Fresh sites use `backend/schema.sql`, which already includes the address migration.
 
 GitHub Pages hosts the website’s static files. The upload service stores visitor files and project records separately in Supabase. GitHub documents [Pages as static hosting](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
 
@@ -104,7 +115,7 @@ After the backend is connected:
 
 1. Open **Add a Mod**.
 2. Choose **Continue with GitHub** and sign in with a free GitHub account.
-3. Enter the mod’s name, creator name, summary, description and tags.
+3. Enter the mod’s name, an available project address, creator name, summary, description and category/tags.
 4. Choose the release file: a compiled **`.jar` or `.zip` up to 25 MiB**.
 5. Enter the release version, supported Minecraft versions, loaders, environment and licence.
 6. Optionally choose a **PNG, JPEG or WebP icon up to 2 MiB**.
@@ -136,11 +147,11 @@ Open `content.json` in GitHub, click the pencil, edit the text and commit. JSON 
 
 Content is displayed as text. A description section can contain `title`, `body` and `bullets`. Each static version can override the site’s download wording with `downloadTitle`, `downloadMessage` and `downloadButtonLabel`; leave the overrides empty or remove them to use the defaults.
 
-Community uploads are stored in Supabase and are not written into `content.json` or the GitHub repository.
+Community uploads are stored in Supabase and are not written into `content.json` or the GitHub repository. Their uploaders can edit their own public addresses in **My mods**; site-wide wording remains in GitHub.
 
 ## 6. Replace the starter demo with an owner-managed mod
 
-The starter download is a ZIP containing a readme, not a playable Minecraft mod. To replace it:
+The starter download is a ZIP containing a readme, not a playable Minecraft mod. Demo-only projects stay hidden from public browsing until you add a real release. To replace it:
 
 1. Open the repository’s `downloads` folder.
 2. Choose **Add file → Upload files**, upload your compiled mod, and commit.
@@ -186,9 +197,12 @@ To reuse the website as a GitHub template, select **Settings → General → Tem
 
 | Problem | Check |
 | --- | --- |
-| Git says “not a git repository” | Change into the existing cloned repository before running Git. The extracted update ZIP folder is not a repository. See `UI-UPDATE.md`. |
-| Homepage still opens a mod | Remove an old `#project=…` or `#m/…` fragment from the address. Open the root URL, confirm the Pages deployment finished, then refresh. |
-| Cookie choices do not appear | A choice may already be saved on this device. Open Cookie settings in the footer to change it. |
+| Git says “not a git repository” | Change into the existing cloned repository before running Git. The extracted update ZIP folder is not a repository. See `LINKS-UPDATE.md`. |
+| Homepage still opens a demo mod | Open the root URL, confirm all update files reached the publishing root and the latest Pages deployment finished, then press Ctrl + F5. The new app sends demo-only links home. |
+| Clean project link opens GitHub’s generic 404 | Publish the supplied `404.html` beside `index.html`, preserve `/Claudrinth/` and its capital C, and wait for the latest deployment. |
+| Project address is unavailable | Choose a 3–40-character address in the allowed format. Current and retained older addresses of another project remain taken. |
+| Missing slug/address function or column | Run the full `backend/migrations/004_project_slugs.sql` in the existing Supabase project referenced by `backend.json`. |
+| Cookie choices do not appear | Open Cookie settings in the footer to review a saved choice, or a private window to test a new visitor. If neither works, confirm the updated HTML, privacy scripts and styles were deployed together. |
 | Manage site still appears | Commit all updated files, confirm the Pages deployment succeeded, then refresh. Include the retired editor stubs. |
 | Add a Mod says uploads are not connected | Complete `backend/SETUP.md`, fill both values in `backend.json`, commit and refresh. |
 | GitHub sign-in fails or returns to the wrong address | Check the OAuth callback and allowed return URLs from `backend/SETUP.md`. Preserve `/Claudrinth/` and its capital C. |
@@ -200,4 +214,4 @@ To reuse the website as a GitHub template, select **Settings → General → Tem
 | Changes are missing | Check the Pages deployment in Actions, refresh, and confirm the selected branch. |
 | A local preview cannot load content | Serve the folder over HTTP instead of double-clicking an HTML file. |
 
-For an optional package check, run `python scripts/validate.py`. It checks file paths, content and configuration shape. It accepts unconfigured backend settings and reports them as such. It does not verify live Supabase access or OAuth, and it does not fetch external downloads; test those after setup.
+For an optional package check, run `python scripts/validate.py`. It checks file paths, content and configuration shape. It accepts unconfigured backend settings and reports them as such. It does not verify live Supabase access or OAuth, and it does not fetch external downloads; test those after setup. Python’s simple HTTP server does not automatically serve the custom 404 bridge for missing paths; verify clean-link refreshes on GitHub Pages or a preview server configured for that behavior.

@@ -10,7 +10,7 @@ const savedKey = `claudrinth.saved.v1:${base}`;
 const authKey = `claudrinth.auth:https://claudrinth.github.io${base}`;
 const now = Date.now();
 const source = readFileSync(new URL('../assets/privacy.js',import.meta.url),'utf8')
-  .replace("import {notify} from './shared.js';",'const notify = () => {};')
+  .replace(/import \{notify\} from ['"]\.\/shared\.js(?:\?[^'"]*)?['"];?/u,'const notify = () => {};')
   .replaceAll('import.meta.url',JSON.stringify('https://claudrinth.github.io/Claudrinth/assets/privacy.js'))
   .replaceAll('export function','function');
 
@@ -90,6 +90,26 @@ test('expired and malformed choices do not permit optional reads',() => {
   for(const choice of ['not JSON',JSON.stringify({version:1,preferences:true,expiresAt:now-1000})]) {
     const t=setup({[consentKey]:choice,[themeKey]:'light'});
     assert.equal(t.run('preferencesAllowed()'),false);
+    assert.equal(t.run("getPreference('claudrinth.theme','dark')"),'dark');
+    assert.deepEqual(t.reads,[consentKey]);
+  }
+});
+test('a valid earlier acceptance or refusal remains a choice until expiry',() => {
+  for(const preferences of [true,false]) {
+    const t=setup({[consentKey]:JSON.stringify({version:1,preferences,expiresAt:now+86400000})});
+    assert.equal(t.run('consent !== null'),true);
+    assert.equal(t.run('preferencesAllowed()'),preferences);
+    assert.equal(t.values.size,1);
+  }
+});
+test('unsupported or implausibly long-lived records ask for a new choice',() => {
+  for(const choice of [
+    {version:2,preferences:true,expiresAt:now+86400000},
+    {version:1,preferences:'yes',expiresAt:now+86400000},
+    {version:1,preferences:true,expiresAt:now+181*86400000}
+  ]) {
+    const t=setup({[consentKey]:JSON.stringify(choice),[themeKey]:'light'});
+    assert.equal(t.run('consent'),null);
     assert.equal(t.run("getPreference('claudrinth.theme','dark')"),'dark');
     assert.deepEqual(t.reads,[consentKey]);
   }

@@ -1,7 +1,7 @@
-import {escapeHTML as e, loadContent, notify} from './shared.js';
-import {getBackend,MOD_BUCKET,ICON_BUCKET,MAX_MOD_BYTES,MAX_ICON_BYTES,readableBytes} from './backend.js';
-import {projectHref} from './routes.js';
-import {CATEGORIES} from './categories.js';
+import {escapeHTML as e, loadContent, notify} from './shared.js?v=4.0.0';
+import {getBackend,MOD_BUCKET,ICON_BUCKET,MAX_MOD_BYTES,MAX_ICON_BYTES,readableBytes} from './backend.js?v=4.0.0';
+import {projectHref,siteURL} from './routes.js?v=4.0.0';
+import {CATEGORIES} from './categories.js?v=4.0.0';
 
 const $ = selector => document.querySelector(selector);
 const form = $('#upload-form');
@@ -16,15 +16,60 @@ let session = null;
 let busy = false;
 let complete = false;
 let iconPreviewURL;
+let slugEdited = false;
+let slugCheck = 0;
+const SLUG = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const SLUG_HELP = 'Use 3–40 lowercase letters or numbers, with single hyphens between words.';
+const SLUG_UPGRADE_HELP = 'Custom project links need a one-time site upgrade. The site owner must run backend/migrations/004_project_slugs.sql in Supabase. To upload with the existing automatic link, select “Use automatic address” and try again.';
 const csv = value => [...new Set(String(value || '').split(',').map(v => v.trim()).filter(Boolean))];
 const lines = value => String(value || '').split(/\r?\n/).map(v => v.trim()).filter(Boolean);
 const defaultIcon = new URL('mod-icon.svg',import.meta.url).href;
 
 function errorMessage(error) {
   const message = String(error?.message || error || 'Something went wrong. Please try again.');
+  if ((error?.code === 'PGRST202' || error?.code === '42883' || /Could not find the function|does not exist/i.test(message)) && /claudrinth_slug_available|set_claudrinth_project_slug/.test(message)) return SLUG_UPGRADE_HELP;
+  if (error?.code === '23505') return 'That project address is already taken. Choose another, or select “Use automatic address”.';
   if (/Failed to fetch|NetworkError|network request|Load failed/i.test(message)) return 'The upload service could not be reached. Check your connection and try again.';
   if (/JWT|token.*expired|not authenticated/i.test(message)) return 'Your session expired. Sign in again before continuing.';
   return message;
+}
+
+function suggestSlug(name) {
+  return String(name).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40).replace(/-+$/g,'');
+}
+
+function slugFeedback(message,state = '') {
+  const status = $('#mod-slug-status');
+  status.textContent = message;
+  status.dataset.state = state;
+}
+
+function updateSlugPreview() {
+  const value = $('#mod-slug').value;
+  const strong = document.createElement('strong');
+  strong.textContent = value || 'chosen-when-you-publish';
+  $('#mod-slug-preview').replaceChildren(document.createTextNode(siteURL('project/')),strong);
+  $('#mod-slug-length').textContent = `${value.length}/40`;
+}
+
+function resetSlugFeedback() {
+  slugCheck++;
+  $('#mod-slug').removeAttribute('aria-invalid');
+  $('#check-mod-slug').textContent = 'Check availability';
+  $('#check-mod-slug').disabled = busy;
+  slugFeedback('');
+  updateSlugPreview();
+}
+
+async function slugAvailable(slug) {
+  if (!SLUG.test(slug)) throw new Error(SLUG_HELP);
+  const {data,error} = await backend.client.rpc('claudrinth_slug_available',{p_slug:slug,p_project_id:null});
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883' || /Could not find the function|does not exist/i.test(error.message || '')) throw new Error(SLUG_UPGRADE_HELP);
+    throw error;
+  }
+  if (typeof data !== 'boolean') throw new Error('The service did not confirm whether this address is available. Please try again.');
+  return data;
 }
 
 function showError(message,focus = true) {
@@ -114,8 +159,11 @@ async function submissionData() {
   validateList(changelog,'Release notes',0,20,500);
   const downloadMessage = $('#mod-download-message').value.trim();
   if (downloadMessage.length > 2000) throw new Error('The download message can contain up to 2,000 characters.');
+  const slug = $('#mod-slug').value.trim();
+  if (slug && !SLUG.test(slug)) throw new Error(SLUG_HELP);
   return {file,icon,payload:{...values,minecraft_versions:games,loaders,tags,install,changelog,
     download_message:downloadMessage,file_name:file.name,file_size:file.size,file_mime:fileMime,
+    ...(slug ? {slug} : {}),
     ...(icon ? {icon_name:icon.name,icon_size:icon.size,icon_mime:iconMime} : {})}};
 }
 
@@ -138,7 +186,7 @@ function showSuccess(row) {
   $('#upload-success').hidden = false;
   $('#upload-success-title').textContent = 'Your mod is published.';
   $('#upload-success-message').textContent = `${row.name} ${row.version} is now available for everyone to view and download.`;
-  const url = new URL(projectHref(`community-${row.id}`),location.href);
+  const url = new URL(projectHref({id:`community-${row.id}`,slug:row.slug}),location.href);
   $('#view-uploaded-mod').href = url.href;
   $('#view-uploaded-mod').textContent = 'View your mod';
   $('#upload-success').tabIndex = -1;
@@ -193,6 +241,14 @@ form.addEventListener('submit',async event => {
     const {file,icon,payload} = await submissionData();
     const user = await backend.client.auth.getUser();
     if (user.error || !user.data.user) throw new Error('Your session expired. Sign in again before uploading.');
+    if (payload.slug) {
+      $('#upload-status').textContent = 'Checking your project address…';
+      if (!await slugAvailable(payload.slug)) {
+        $('#mod-slug').setAttribute('aria-invalid','true');
+        slugFeedback('That project address is already taken or reserved. Choose another.','error');
+        throw new Error('That project address is already taken or reserved. Choose another, or select “Use automatic address”.');
+      }
+    }
     $('#upload-status').textContent = 'Preparing your project…';
     const start = await backend.client.rpc('begin_claudrinth_upload',{p_submission:payload});
     if (start.error) throw start.error;
@@ -232,6 +288,58 @@ form.addEventListener('submit',async event => {
     if (!complete) await refreshDrafts();
   }
 });
+
+$('#mod-name').addEventListener('input',() => {
+  if (slugEdited) return;
+  const suggestion = suggestSlug($('#mod-name').value);
+  $('#mod-slug').value = suggestion.length >= 3 ? suggestion : '';
+  resetSlugFeedback();
+});
+
+$('#mod-slug').addEventListener('input',() => {
+  slugEdited = true;
+  resetSlugFeedback();
+});
+
+$('#auto-mod-slug').addEventListener('click',() => {
+  if (busy) return;
+  slugEdited = true;
+  $('#mod-slug').value = '';
+  resetSlugFeedback();
+  slugFeedback('The site will choose an available address when you publish.');
+});
+
+$('#check-mod-slug').addEventListener('click',async () => {
+  if (busy || !backend || !session) return;
+  const input = $('#mod-slug');
+  const slug = input.value;
+  if (!slug) { slugFeedback('The site will choose an available address when you publish.'); return; }
+  if (!SLUG.test(slug)) {
+    input.setAttribute('aria-invalid','true');
+    slugFeedback(SLUG_HELP,'error');
+    input.focus();
+    return;
+  }
+  const token = ++slugCheck;
+  const ownerId = session.user.id;
+  $('#check-mod-slug').disabled = true;
+  $('#check-mod-slug').textContent = 'Checking…';
+  slugFeedback('Checking this address…');
+  try {
+    const available = await slugAvailable(slug);
+    if (token !== slugCheck || session?.user?.id !== ownerId) return;
+    input.setAttribute('aria-invalid',String(!available));
+    slugFeedback(available ? 'This address is available. It will be reserved when your upload starts.' : 'That project address is already taken or reserved. Choose another.',available ? 'success' : 'error');
+  } catch (error) { if (token === slugCheck && session?.user?.id === ownerId) slugFeedback(errorMessage(error),'error'); }
+  finally {
+    if (token === slugCheck) {
+      $('#check-mod-slug').disabled = busy;
+      $('#check-mod-slug').textContent = 'Check availability';
+    }
+  }
+});
+
+updateSlugPreview();
 
 $('#mod-file').addEventListener('change',() => {
   const file = $('#mod-file').files[0];
