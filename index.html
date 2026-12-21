@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#131619">
+  <meta name="theme-color" content="#0d1211">
   <meta name="description" content="Claudrinth — a home for your Minecraft mods. Discover projects, choose a version and make your next world your own.">
-  <title>Claudrinth — Minecraft mods</title>
+  <title>Claudrinth — Discover Minecraft mods</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="stylesheet" href="assets/styles.css">
-  <script>try{document.documentElement.dataset.theme=localStorage.getItem('claudrinth.theme')==='light'?'light':'dark'}catch(e){}</script>
+  <link rel="stylesheet" href="assets/privacy.css">
+  <link rel="stylesheet" href="assets/redesign.css">
   <script type="module" src="assets/app.js"></script>
 </head>
 <body>
@@ -22,7 +23,7 @@
       <nav class="header-nav" aria-label="Main navigation">
         <button class="nav-button active" id="discover-button" type="button">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg>
-          <span>Discover mods</span>
+          <span>Browse mods</span>
         </button>
         <button class="nav-button" id="install-button" type="button">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 4h10l4 4v12H5zM14 4v5h5M8 13h8M8 16h6"/></svg>
@@ -42,7 +43,7 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div class="footer-brand"><a class="brand" href="./"><img src="assets/favicon.svg" alt="" width="24" height="24"><span data-site-name>Claudrinth</span></a><p data-site-tagline>Make Minecraft your own.</p></div>
-      <div class="footer-links"><a href="add-mod.html">Add a Mod</a><span>Independent community project</span></div>
+      <div class="footer-links"><a href="add-mod.html">Add a Mod</a><a href="privacy.html">Privacy</a><button type="button" class="footer-cookie-button" data-cookie-settings>Cookie settings</button></div>
     </div>
     <div class="container footer-disclaimer">Not affiliated with Modrinth, Mojang or Microsoft. Minecraft is a trademark of Mojang Synergies AB.</div>
   </footer>

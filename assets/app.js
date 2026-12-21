@@ -1,5 +1,8 @@
 import {escapeHTML as e, safeURL, loadContent, githubURL, notify} from './shared.js';
-import {loadCommunityProjects} from './backend.js';
+import {loadCommunityProjects, loadCommunityProject} from './backend.js';
+import {parseRoute, projectHash, projectHref, categoryHash} from './routes.js';
+import {mountBrowse, CATEGORIES} from './browse.js';
+import {getPreference, setPreference} from './privacy.js';
 
 const icons = {
   download: '<path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/>',
@@ -27,23 +30,26 @@ let content;
 let currentProject;
 let currentTab = 'description';
 let communityState = {loading:true,configured:false,hasMore:false,error:''};
+let browseView = null;
+const pendingProjects = new Map();
+const missingProjects = new Set();
+const failedProjects = new Set();
 let saved = readSaved();
 const app = document.querySelector('#app');
 
 function readSaved() {
-  try { const parsed = JSON.parse(localStorage.getItem(storageKey) || '[]'); return new Set(Array.isArray(parsed) ? parsed : []); }
+  try { const parsed = JSON.parse(getPreference(storageKey,'[]')); return new Set(Array.isArray(parsed) ? parsed : []); }
   catch { return new Set(); }
 }
 function saveBookmark() {
   const wasSaved = saved.has(currentProject.id);
   wasSaved ? saved.delete(currentProject.id) : saved.add(currentProject.id);
-  let persistent = true;
-  try { localStorage.setItem(storageKey,JSON.stringify([...saved])); } catch { persistent = false; }
+  const persistent = setPreference(storageKey,JSON.stringify([...saved]));
   const button = document.querySelector('#save-project');
   button.setAttribute('aria-pressed', String(!wasSaved));
   button.setAttribute('aria-label', wasSaved ? 'Save project on this device' : 'Unsave project on this device');
   button.innerHTML = icon(wasSaved ? 'bookmark' : 'check');
-  notify(wasSaved ? 'Removed from your saved projects.' : persistent ? 'Project saved on this device.' : 'Saved for this visit. Browser storage is unavailable.');
+  notify(wasSaved ? 'Removed from your saved projects.' : persistent ? 'Project saved on this device.' : 'Saved for this visit. Allow preferences in Cookie settings to keep it on this device.');
 }
 const pills = (values = [], className = '') => values.map(v => `<span class="tag ${className}">${e(v)}</span>`).join('');
 const paragraphs = value => String(value || '').split(/\n\s*\n/).filter(Boolean).map(p => `<p>${e(p).replace(/\n/g,'<br>')}</p>`).join('');
@@ -58,7 +64,7 @@ const projectGames = project => project.gameVersions?.length ? project.gameVersi
 const projectLoaders = project => project.loaders?.length ? project.loaders : unique(project.versions.flatMap(v => v.loaders || []));
 const externalLink = (url, text, className = '') => `<a class="${className}" href="${e(safeURL(url))}" target="_blank" rel="noopener noreferrer">${e(text)}${icon('external')}</a>`;
 
-function setTheme(theme) {
+function setTheme(theme,remember = true) {
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme;
   const button = document.querySelector('#theme-toggle');
@@ -67,31 +73,96 @@ function setTheme(theme) {
     button.setAttribute('aria-label',`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`);
     button.title = button.getAttribute('aria-label');
   }
-  try { localStorage.setItem('claudrinth.theme',theme); } catch { /* Optional preference. */ }
+  if (remember) setPreference('claudrinth.theme',theme);
 }
 
 function changeRoute(projectId, tab = 'description') {
-  const next = new URLSearchParams({project:projectId,tab});
-  if (location.hash.slice(1) === next.toString()) route();
-  else location.hash = next.toString();
+  const next = projectHash(projectId,tab);
+  if (location.hash === next) route();
+  else location.hash = next;
+}
+
+function closeBrowse() {
+  browseView?.destroy();
+  browseView = null;
+}
+
+function browse(category = '') {
+  currentProject = null;
+  document.body.dataset.view = 'browse';
+  const options = {site:content.site,projects:content.projects,category,communityState,savedIds:saved,
+    onCategory:next => {
+      const hash = next ? categoryHash(next) : '';
+      if (location.hash === hash) route();
+      else location.hash = hash;
+    }};
+  if (browseView) browseView.update(options);
+  else browseView = mountBrowse(app,options);
+  const name = CATEGORIES.find(item => item.id === category || item.slug === category)?.name;
+  document.title = name ? `${name} mods — ${content.site.name}` : `${content.site.name} — Discover Minecraft mods`;
+  document.querySelector('meta[name="description"]').content = content.site.description || 'Discover Minecraft mods by category, find your next favourite project, and share your own creations.';
+}
+
+function routeMessage(title,message,loading = false) {
+  closeBrowse();
+  currentProject = null;
+  document.body.dataset.view = 'project';
+  app.innerHTML = `<div class="container"><section class="panel empty-state route-state"${loading ? ' role="status"' : ''}>${loading ? '<span class="loading-mark" aria-hidden="true"></span>' : ''}<h1>${e(title)}</h1><p>${e(message)}</p>${loading ? '' : '<button class="btn primary" data-action="discover">Browse mods</button>'}</section></div>`;
+  document.title = `${title} — ${content.site.name}`;
 }
 
 function route() {
-  const params = new URLSearchParams(location.hash.slice(1));
-  const id = params.get('project') || content.site.defaultProject || content.projects[0].id;
-  const project = content.projects.find(p => p.id === id);
-  if (!project) {
-    currentProject = null;
-    if (id.startsWith('community-') && communityState.loading) app.innerHTML = '<div class="container"><section class="panel empty-state" role="status"><h1>Loading your mod…</h1><p>Checking the community catalogue.</p></section></div>';
-    else app.innerHTML = `<div class="container"><section class="panel empty-state"><h1>${communityState.error && id.startsWith('community-') ? 'Community mods are temporarily unavailable' : 'Project not found'}</h1><p>${communityState.error && id.startsWith('community-') ? 'Please refresh and try again shortly.' : 'This project may have been renamed or removed.'}</p><button class="btn primary" data-action="discover">Browse projects</button></section></div>`;
+  const requested = parseRoute(location.hash);
+  if (requested.kind === 'category' && !CATEGORIES.some(category => category.id === requested.category)) {
+    routeMessage('Category not found','Choose one of the available categories to explore the library.');
     return;
   }
-  const tab = tabs.includes(params.get('tab')) ? params.get('tab') : 'description';
+  if (requested.kind === 'home' || requested.kind === 'category') {
+    browse(requested.category || '');
+    return;
+  }
+  if (requested.kind !== 'project') {
+    routeMessage('Page not found','This link is incomplete or no longer available. Find a mod in the category browser.');
+    return;
+  }
+  const id = requested.projectId;
+  const project = content.projects.find(p => p.id === id);
+  if (!project) {
+    const community = id.startsWith('community-');
+    if (community && communityState.loading) {
+      routeMessage('Loading your mod…','Checking the community catalogue.',true);
+      return;
+    }
+    if (community && communityState.configured && !missingProjects.has(id) && !failedProjects.has(id)) {
+      routeMessage('Loading your mod…','Finding the project behind this link.',true);
+      if (!pendingProjects.has(id)) {
+        const pending = loadCommunityProject(id).then(found => {
+          if (found && !content.projects.some(p => p.id === found.id)) content.projects.push(found);
+          if (!found) missingProjects.add(id);
+        }).catch(() => failedProjects.add(id)).finally(() => {
+          pendingProjects.delete(id);
+          if (parseRoute(location.hash).projectId === id) route();
+        });
+        pendingProjects.set(id,pending);
+      }
+      return;
+    }
+    const unavailable = community && (communityState.error || failedProjects.has(id));
+    routeMessage(unavailable ? 'Community mods are temporarily unavailable' : 'Project not found',unavailable ? 'Please refresh and try again shortly.' : 'This project may have been removed, or the link may be incorrect.');
+    return;
+  }
+  const tab = requested.tab;
   const projectChanged = currentProject?.id !== project.id;
+  closeBrowse();
+  document.body.dataset.view = 'project';
   currentProject = project;
   currentTab = tab;
-  if (projectChanged) renderProject(project);
+  if (projectChanged) {
+    renderProject(project);
+    window.scrollTo({top:0,behavior:'instant'});
+  }
   activateTab(tab);
+  if (requested.legacy) history.replaceState(null,'',new URL(projectHref(id,tab),location.href));
   document.title = `${project.name} — ${content.site.name}`;
   const description = document.querySelector('meta[name="description"]');
   if (description) description.content = [project.summary,content.site.description].filter(Boolean).join(' ');
@@ -158,7 +229,7 @@ function sidebar(project) {
     ${project.links?.length || repository ? `<section class="sidebar-card panel"><h2>Links</h2><div class="link-list">${(project.links || []).map(link => externalLink(link.url,link.label)).join('')}${repository ? externalLink(repository,'Site repository') : ''}</div></section>` : ''}
     <section class="sidebar-card panel"><h2>Tags</h2><div class="tag-list">${pills(project.tags) || '<span class="small muted">No tags yet</span>'}</div></section>
     <section class="sidebar-card panel"><h2>Creator</h2><div class="creator"><span class="avatar">${e(project.author.trim().charAt(0).toUpperCase())}</span><div><strong>${e(project.author)}</strong><span class="small muted">Project owner</span></div></div></section>
-    <section class="sidebar-card panel"><h2>Details</h2><dl class="detail-list"><div><dt>Licence</dt><dd>${e(project.license || 'Not specified')}</dd></div><div><dt>Updated</dt><dd>${e(formatDate(project.updated || project.versions[0].date))}</dd></div><div><dt>Project ID</dt><dd>${e(project.id)}</dd></div></dl></section>`;
+    <section class="sidebar-card panel"><h2>Details</h2><dl class="detail-list"><div><dt>Licence</dt><dd>${e(project.license || 'Not specified')}</dd></div><div><dt>Updated</dt><dd>${e(formatDate(project.updated || project.versions[0].date))}</dd></div><div><dt>Project link</dt><dd>${e(projectHash(project.id).slice(1))}</dd></div></dl></section>`;
 }
 
 function activateTab(tab) {
@@ -249,7 +320,10 @@ async function openDownload(versionId) {
 }
 
 function openInstall() {
-  if (!currentProject) { openDiscover(); return; }
+  if (!currentProject) {
+    showDialog('Get started with Minecraft mods','<p>Choose a mod from the category browser, then check its supported Minecraft version, loader and installation instructions.</p><ol class="install-steps"><li>Use the Minecraft version listed on the project page.</li><li>Install the mod loader the project requires, such as Fabric, Forge or NeoForge.</li><li>Download the compatible release and follow the creator’s instructions. Check for required dependencies before starting the game.</li></ol>','<button type="button" class="btn primary" data-close>Got it</button>');
+    return;
+  }
   const project = currentProject;
   showDialog(`Installing ${project.name}`,`${project.versions[0].demo ? '<div class="notice"><strong>This project is a template.</strong><p>The demo ZIP is only a download test. It cannot be installed in Minecraft.</p></div>' : ''}<ol class="install-steps">${(project.install?.length ? project.install : ['Check the project description for installation instructions.','Choose a compatible file in the Versions tab.']).map(step => `<li>${e(step)}</li>`).join('')}</ol>`, '<button type="button" class="btn secondary" data-close>Close</button><button type="button" class="btn primary" id="see-versions">View versions</button>');
   document.querySelector('#see-versions').addEventListener('click',() => { document.querySelector('dialog[open]').close(); changeRoute(project.id,'versions'); document.querySelector('#tab-versions')?.focus(); });
@@ -263,34 +337,14 @@ function openGallery(index) {
 
 function openDiscover() {
   if (!content) return;
-  const dialog = showDialog('Discover projects',`<label class="sr-only" for="project-search">Search projects</label><div class="search-field">${icon('search')}<input type="search" class="search-input" id="project-search" placeholder="Search mods, creators, or tags…" autocomplete="off"></div><label class="saved-filter"><input type="checkbox" id="saved-only"> Saved on this device</label><p id="project-count" class="small muted" role="status"></p><p id="community-status" class="small muted"></p><div class="project-results" id="project-results"></div>`,'','discovery-modal');
-  const input = dialog.querySelector('#project-search');
-  const onlySaved = dialog.querySelector('#saved-only');
-  const render = () => {
-    const query = input.value.trim().toLocaleLowerCase();
-    const results = content.projects.filter(p => (!onlySaved.checked || saved.has(p.id)) && [p.name,p.summary,p.author,...(p.tags || []),...(p.loaders || [])].join(' ').toLocaleLowerCase().includes(query)).sort((a,b) => Number(Boolean(b.featured))-Number(Boolean(a.featured)));
-    dialog.querySelector('#project-count').textContent = `${results.length} ${results.length === 1 ? 'project' : 'projects'}`;
-    dialog.querySelector('#community-status').textContent = communityState.loading ? 'Loading community mods…' : communityState.error ? 'Community mods could not be loaded. Refresh to try again.' : communityState.hasMore ? 'Showing the latest 250 community mods. Older project links still work.' : '';
-    dialog.querySelector('#project-results').innerHTML = results.length ? results.map(project => `<button type="button" class="project-result" data-open-project="${e(project.id)}"><img src="${e(projectIcon(project))}" width="52" height="52" alt=""><div><h3>${e(project.name)}</h3><p>${e(project.summary)}</p><div class="tag-list">${pills(project.tags)}</div></div>${saved.has(project.id) ? icon('bookmark') : ''}</button>`).join('') : '<div class="empty-state"><h3>No projects found</h3><p>Try a different search or turn off the saved filter.</p></div>';
-  };
-  input.addEventListener('input',render);
-  onlySaved.addEventListener('change',render);
-  document.addEventListener('catalogloaded',render);
-  dialog.addEventListener('close',() => document.removeEventListener('catalogloaded',render),{once:true});
-  dialog.addEventListener('click',event => {
-    const button = event.target.closest('[data-open-project]');
-    if (!button) return;
-    dialog.close();
-    changeRoute(button.dataset.openProject);
-    window.scrollTo({top:0,behavior:'smooth'});
-  });
-  render();
-  input.focus();
+  const wasProject = !!currentProject;
+  if (location.hash) location.hash = '';
+  else route();
+  if (wasProject) window.scrollTo({top:0,behavior:'instant'});
 }
 
 async function shareProject() {
-  const url = new URL(location.href);
-  url.hash = new URLSearchParams({project:currentProject.id,tab:currentTab}).toString();
+  const url = new URL(projectHref(currentProject.id,currentTab),location.href);
   try { await navigator.clipboard.writeText(url.href); notify('Project link copied.'); }
   catch {
     const dialog = showDialog('Share this project',`<label for="share-url">Copy this link</label><input class="search-input" id="share-url" type="text" readonly value="${e(url.href)}">`,'<button type="button" class="btn secondary" data-close>Done</button>');
@@ -322,6 +376,13 @@ document.addEventListener('keydown',event => {
   document.querySelector(`#tab-${tabs[index]}`).focus();
 });
 window.addEventListener('hashchange',() => { if (content && location.hash !== '#app') route(); });
+window.addEventListener('claudrinth:consentchange',() => {
+  saved = readSaved();
+  setTheme(getPreference('claudrinth.theme') === 'light' ? 'light' : 'dark',false);
+  if (!content) return;
+  if (currentProject) renderProject(currentProject);
+  route();
+});
 document.querySelector('#discover-button')?.addEventListener('click',openDiscover);
 document.querySelector('#install-button')?.addEventListener('click',openInstall);
 document.querySelector('#theme-toggle')?.addEventListener('click',() => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'));
@@ -331,7 +392,7 @@ document.querySelector('.skip-link')?.addEventListener('click',event => {
   app.scrollIntoView({block:'start'});
 });
 
-try { setTheme(localStorage.getItem('claudrinth.theme') === 'light' ? 'light' : 'dark'); } catch { setTheme('dark'); }
+setTheme(getPreference('claudrinth.theme') === 'light' ? 'light' : 'dark',false);
 try {
   content = await loadContent();
   document.querySelectorAll('[data-site-name]').forEach(node => { node.textContent = content.site.name; });
@@ -340,7 +401,7 @@ try {
   route();
   loadCommunityProjects().then(result => {
     communityState = {...result,loading:false,error:''};
-    content.projects.push(...result.projects);
+    for (const project of result.projects) if (!content.projects.some(existing => existing.id === project.id)) content.projects.push(project);
     route();
     document.dispatchEvent(new Event('catalogloaded'));
   }).catch(() => {

@@ -173,6 +173,9 @@ class Validator:
             "assets/app.js", "assets/shared.js", "assets/styles.css",
             "assets/editor.js", "add-mod.html", "assets/add-mod.js",
             "assets/add-mod.css", "assets/backend.js", "assets/vendor/supabase.js",
+            "assets/routes.js", "assets/browse.js", "assets/privacy.js",
+            "assets/privacy.css", "assets/redesign.css", "privacy.html",
+            "assets/fonts/manrope-variable.woff2", "assets/fonts/MANROPE-LICENSE.txt", "assets/categories.js",
             "backend.json", "backend/schema.sql",
         )
         for filename in required_files:
@@ -256,7 +259,7 @@ class Validator:
                 if "demo" in version and not isinstance(version["demo"], bool):
                     self.fail(f"{vloc}.demo", "must be true or false")
         default = site.get("defaultProject")
-        if not isinstance(default, str) or default not in project_ids:
+        if default is not None and (not isinstance(default, str) or (default and default not in project_ids)):
             self.fail("site.defaultProject", "must match an existing project id")
 
 

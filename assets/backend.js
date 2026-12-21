@@ -1,5 +1,6 @@
 // Public upload service. Configuration contains only the browser publishable key.
 import {validateContent} from './shared.js';
+import {parseRoute} from './routes.js';
 
 export const MOD_BUCKET = 'claudrinth-mods';
 export const ICON_BUCKET = 'claudrinth-icons';
@@ -70,6 +71,30 @@ export function communityProject(row,config) {
   };
 }
 
+function validateCommunityProjects(projects) {
+  if (!projects.length) return;
+  const errors = validateContent({schemaVersion:1,site:{name:'Community'},projects});
+  if (errors.length) throw new Error('A community listing has invalid data. The site owner needs to check the upload service.');
+}
+
+async function getPublishedRow(client,id) {
+  const one = await client.from('claudrinth_projects').select('*').eq('id',id).eq('status','published').maybeSingle();
+  if (one.error) throw new Error('This community mod could not be loaded. Please try again shortly.');
+  return one.data || null;
+}
+
+// Used for a later navigation to an older mod outside the initial catalogue.
+export async function loadCommunityProject(projectId) {
+  if (typeof projectId !== 'string' || !/^community-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId)) return null;
+  const backend = await getBackend();
+  if (!backend) return null;
+  const row = await getPublishedRow(backend.client,projectId.slice('community-'.length).toLowerCase());
+  if (!row) return null;
+  const project = communityProject(row,backend.config);
+  validateCommunityProjects([project]);
+  return project;
+}
+
 export async function loadCommunityProjects() {
   const backend = await getBackend();
   if (!backend) return {configured:false,projects:[],hasMore:false};
@@ -78,19 +103,15 @@ export async function loadCommunityProjects() {
   const result = await client.from('claudrinth_projects').select('*').eq('status','published').order('published_at',{ascending:false}).order('id',{ascending:false}).range(0,250);
   if (result.error) throw new Error('Community mods could not be loaded. Please try again shortly.');
   const rows = (result.data || []).slice(0,250);
-  const requested = new URLSearchParams(location.hash.slice(1)).get('project');
+  const requested = parseRoute(location.hash).projectId;
   if (requested?.startsWith('community-')) {
     const id = requested.slice('community-'.length);
     if (/^[0-9a-f-]{36}$/i.test(id) && !rows.some(row => row.id === id)) {
-      const one = await client.from('claudrinth_projects').select('*').eq('id',id).eq('status','published').maybeSingle();
-      if (one.error) throw new Error('This community mod could not be loaded. Please try again shortly.');
-      if (one.data) rows.push(one.data);
+      const one = await getPublishedRow(client,id);
+      if (one) rows.push(one);
     }
   }
   const projects = rows.map(row => communityProject(row,config));
-  if (projects.length) {
-    const errors = validateContent({schemaVersion:1,site:{name:'Community'},projects});
-    if (errors.length) throw new Error('A community listing has invalid data. The site owner needs to check the upload service.');
-  }
+  validateCommunityProjects(projects);
   return {configured:true,projects,hasMore:(result.data || []).length > 250};
 }

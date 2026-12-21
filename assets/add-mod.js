@@ -1,8 +1,16 @@
 import {escapeHTML as e, loadContent, notify} from './shared.js';
 import {getBackend,MOD_BUCKET,ICON_BUCKET,MAX_MOD_BYTES,MAX_ICON_BYTES,readableBytes} from './backend.js';
+import {projectHref} from './routes.js';
+import {CATEGORIES} from './categories.js';
 
 const $ = selector => document.querySelector(selector);
 const form = $('#upload-form');
+for (const category of CATEGORIES) {
+  const option = document.createElement('option');
+  option.value = category.id;
+  option.textContent = category.name;
+  $('#mod-category').append(option);
+}
 let backend = null;
 let session = null;
 let busy = false;
@@ -95,7 +103,8 @@ async function submissionData() {
   for (const [key,max] of Object.entries(bounds)) if (!values[key] || values[key].length > max) throw new Error(`${key[0].toUpperCase()+key.slice(1)} must contain between 1 and ${max} characters.`);
   const games = csv($('#mod-game-versions').value);
   const loaders = [...form.querySelectorAll('input[name="loaders"]:checked')].map(el => el.value);
-  const tags = csv($('#mod-tags').value);
+  const selectedCategory = CATEGORIES.find(category => category.id === $('#mod-category').value);
+  const tags = [...new Set([...(selectedCategory ? [selectedCategory.name] : []),...csv($('#mod-tags').value)])];
   const install = lines($('#mod-install').value);
   const changelog = lines($('#mod-changelog').value);
   validateList(games,'Minecraft versions',1,24,32);
@@ -129,8 +138,7 @@ function showSuccess(row) {
   $('#upload-success').hidden = false;
   $('#upload-success-title').textContent = 'Your mod is published.';
   $('#upload-success-message').textContent = `${row.name} ${row.version} is now available for everyone to view and download.`;
-  const url = new URL('index.html',location.href);
-  url.hash = new URLSearchParams({project:`community-${row.id}`,tab:'description'}).toString();
+  const url = new URL(projectHref(`community-${row.id}`),location.href);
   $('#view-uploaded-mod').href = url.href;
   $('#view-uploaded-mod').textContent = 'View your mod';
   $('#upload-success').tabIndex = -1;

@@ -1,14 +1,20 @@
 # Claudrinth
 
-A Minecraft mod website on GitHub Pages, with **Add a Mod** for community uploads through Supabase and GitHub sign-in. The website uses plain HTML, CSS and JavaScript; publishing it does not need a build step.
+A Minecraft mod website on GitHub Pages, with a category homepage and **Add a Mod** for community uploads through Supabase and GitHub sign-in. The website uses plain HTML, CSS and JavaScript; publishing it does not need a build step.
 
 **Existing site:** <https://claudrinth.github.io/Claudrinth/>
 
-Start with [SETUP.md](SETUP.md) to apply this update. Then follow [backend/SETUP.md](backend/SETUP.md) to connect the upload service. The package is prepared for those steps; it does not change the published site or create a Supabase project by itself.
+**Updating your working site:** follow [UI-UPDATE.md](UI-UPDATE.md). The UI update preserves your configured upload service and needs no Supabase SQL or authentication setup to be repeated.
+
+**Starting a new site:** use the full template package and [SETUP.md](SETUP.md), then [backend/SETUP.md](backend/SETUP.md). Applying a ZIP does not publish the site automatically.
 
 ## Included
 
-- Claudrinth branding and responsive dark/light themes.
+- A category homepage with searchable, filterable mod listings.
+- Refreshed Claudrinth branding, responsive dark/light themes and a locally hosted Manrope font.
+- Interface animations that respect the visitor's reduced-motion preference.
+- Short project links, with support for previously shared long links.
+- Cookie choices and a page explaining browser storage.
 - Project descriptions, gallery, changelog, compatibility and version downloads.
 - Discovery/search and bookmarks saved in the visitor’s browser.
 - Editable download wording for owner-managed projects in `content.json`.
@@ -20,22 +26,36 @@ The public **Manage site** editor has been removed. The previous editor only pro
 
 The supplied starter download is **a demo ZIP containing a readme, not a Minecraft mod**. Its game versions and loader labels are examples. Replace it with your real project before presenting it as a playable mod.
 
-## Update your existing repository
+## Update your existing working site
 
-1. Extract `Claudrinth-Upload-Update.zip`. Use the full template ZIP only for a new site.
+1. Extract `Claudrinth-UI-Update.zip`. Use the full template ZIP only for a new site.
 2. Copy its contents into your local `Claudrinth` repository, allowing updated files to replace their old versions. Keep the folder structure intact.
-3. Keep your current `content.json`, artwork and downloads. They are deliberately omitted from the update-only ZIP. Preserve an already configured `backend.json` on future updates.
+3. Keep your current `backend.json`, `content.json` and downloads. These are omitted from the UI update ZIP, along with the backend SQL. Do not replace your working configuration with the full template's blank defaults.
 4. Commit and push the updated files:
 
 ```bash
 git add -A
-git commit -m "Add community mod uploads"
+git commit -m "Refresh Claudrinth browsing and design"
 git push
 ```
 
 GitHub Pages publishes the selected branch. Keep **Settings → Pages → Deploy from a branch → main → / (root)** for this site. See GitHub’s [branch publishing instructions](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
 
-## Connect visitor uploads once
+The ZIP itself is not a Git repository. Run Git commands inside your existing cloned repository, not inside the extracted update folder. [UI-UPDATE.md](UI-UPDATE.md) contains the Windows Command Prompt commands for copying the update into the correct folder.
+
+## Homepage and short links
+
+The website's root opens the category browser instead of a single mod. Projects still have their own pages, with description, gallery, changelog and version tabs. The older `site.defaultProject` setting is accepted for compatibility, but it no longer selects the landing page.
+
+Visitors can search mod names, summaries, creators and tags; filter by category or loader; show saved mods; and sort by **Recently updated** or **Name A–Z**. Categories are based on existing tags, so no new database field is needed. A project can appear in more than one matching category; unmatched tags appear under **More mods**.
+
+Static project links use a readable form such as `./#m/starter-mod`. Community links use `./#m/~Ej5FZ-ibEtOkVkJmFBdAAA`: the 22-character code preserves the full existing ID, so shortening the URL does not rename a mod or require a database migration. Optional tabs add `/versions`, `/gallery` or `/changelog`. Previously shared `#project=…&tab=…` links still open the same project.
+
+The first-visit banner offers **Accept cookies**, **Essential only** and **Settings**. Optional preferences control whether the theme and saved mods are remembered between visits; essential consent and sign-in storage remain available. **Cookie settings** in the footer reopens those choices. No analytics or tracking scripts are added. The font is served from `assets/fonts/` and does not require a Google Fonts request.
+
+## Connect visitor uploads once — new installations only
+
+**Skip this section if your uploads and GitHub sign-in already work.** The UI update uses the same existing tables, functions, file buckets and configuration.
 
 Follow [backend/SETUP.md](backend/SETUP.md) to create the Supabase database/storage setup, enable GitHub sign-in and configure the allowed website URLs. Then fill in `backend.json`:
 
@@ -59,7 +79,8 @@ The catalog includes the newest **250 community mods** alongside the projects in
 | Site name, static mod pages and download messages | Edit `content.json` in GitHub |
 | Owner-managed mod binaries | `downloads/`, or a direct public GitHub Release asset URL |
 | Static project icon/gallery | Upload into `assets/`, then update the paths in `content.json` |
-| Colours, spacing and fonts | `assets/styles.css` |
+| Category placement | Project tags, matched by the category definitions in `assets/browse.js` |
+| Colours, spacing and fonts | `assets/styles.css`, `assets/redesign.css`, `assets/fonts/` |
 | Header/footer structure | `index.html` |
 | Visitor uploads and community catalog | Supabase, configured through `backend.json` |
 | Upload/login service setup | Follow `backend/SETUP.md` |
