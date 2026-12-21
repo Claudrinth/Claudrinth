@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Edit the content and downloads for your Claudrinth site, then publish your changes through GitHub.">
+  <meta name="robots" content="noindex">
+  <title>Content editor · Claudrinth</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css">
+  <link rel="stylesheet" href="assets/editor.css">
+  <script type="module" src="assets/editor.js"></script>
+</head>
+<body class="editor-page">
+  <a class="editor-skip" href="#editor-main">Skip to editor</a>
+  <header class="editor-header">
+    <div class="editor-container editor-header-inner">
+      <a class="editor-brand" href="./index.html"><img src="assets/favicon.svg" width="30" height="30" alt=""><span data-editor-brand>Claudrinth</span><span class="editor-brand-label">/ Content editor</span></a>
+      <a class="editor-button editor-button-subtle" href="./index.html">View site</a>
+    </div>
+  </header>
+  <main id="editor-main" class="editor-container">
+    <div class="editor-intro">
+      <div><p class="editor-eyebrow">YOUR SITE, YOUR CONTENT</p><h1>Make it yours.</h1><p>Change your mod pages, download files and messages. Export your content, then publish it in GitHub.</p></div>
+      <div class="editor-status-pill"><span aria-hidden="true"></span>Local content editor</div>
+    </div>
+    <div class="editor-info" role="note"><strong>How publishing works</strong><p>This editor saves a draft in this browser. To update the live site, export <code>content.json</code> and replace that file in your GitHub repository. Upload mod files separately to the repository’s <code>downloads/</code> folder or a GitHub Release. No GitHub password or token is needed here.</p></div>
+    <div id="draft-banner" class="editor-draft-banner" hidden><div><strong>A saved draft is available.</strong><p id="draft-date">Restore your changes from this browser, or continue with the published content.</p></div><div class="editor-inline-actions"><button type="button" id="restore-draft" class="editor-button">Restore draft</button><button type="button" id="discard-draft" class="editor-button editor-button-subtle">Discard draft</button></div></div>
+    <div id="editor-errors" class="editor-errors" role="alert" tabindex="-1" hidden></div>
+    <div class="editor-toolbar">
+      <div class="editor-inline-actions">
+        <button type="button" id="export-content" class="editor-button editor-button-primary" disabled>Export content.json</button>
+        <label class="editor-button editor-file-label" for="import-content">Import content.json<input type="file" id="import-content" accept="application/json,.json"></label>
+        <button type="button" id="open-github" class="editor-button" disabled>Open GitHub editor</button>
+      </div>
+      <p id="draft-status" aria-live="polite">Loading published content…</p>
+    </div>
+    <form id="content-form" novalidate hidden>
+      <div class="editor-layout">
+        <nav class="editor-sections" aria-label="Editor sections">
+          <p>CONTENT</p><a href="#site-settings">Site settings</a><a href="#project-details">Mod details</a><a href="#project-description">Description & gallery</a><a href="#project-versions">Versions & downloads</a><a href="#publish-guide">Publish changes</a>
+          <div class="editor-side-tip"><strong>Edit in GitHub instead?</strong><p>All of these settings are stored in one file: <code>content.json</code>.</p></div>
+        </nav>
+        <div class="editor-panels">
+          <section id="site-settings" class="editor-panel">
+            <div class="editor-panel-heading"><div><p class="editor-eyebrow">THE WHOLE SITE</p><h2>Site settings</h2></div></div>
+            <div id="site-fields" class="editor-field-grid"></div>
+            <h3 class="editor-subheading">Default download message</h3><p class="editor-muted">Shown before a visitor downloads a file. Each version can have its own message.</p>
+            <div id="download-fields" class="editor-field-grid"></div>
+          </section>
+          <section id="project-details" class="editor-panel">
+            <div class="editor-panel-heading"><div><p class="editor-eyebrow">YOUR COLLECTION</p><h2>Mod details</h2></div></div>
+            <div class="editor-select-row"><div class="editor-field"><label for="project-select">Mod to edit</label><select id="project-select"></select></div><div class="editor-inline-actions"><button type="button" id="add-project" class="editor-button">Add mod</button><button type="button" id="duplicate-project" class="editor-button">Duplicate</button><button type="button" id="delete-project" class="editor-button editor-button-danger">Remove</button></div></div>
+            <div id="project-fields" class="editor-field-grid"></div>
+          </section>
+          <section id="project-description" class="editor-panel">
+            <div class="editor-panel-heading"><div><p class="editor-eyebrow">TELL YOUR STORY</p><h2>Description & gallery</h2></div></div>
+            <div id="description-fields" class="editor-field-grid"></div>
+            <details class="editor-advanced"><summary>Description sections, images & links</summary><p class="editor-muted">These structured lists use JSON. Keep quotation marks and commas. Use an empty list <code>[]</code> to remove a section.</p><div id="advanced-fields" class="editor-field-grid"></div></details>
+          </section>
+          <section id="project-versions" class="editor-panel">
+            <div class="editor-panel-heading"><div><p class="editor-eyebrow">FILES & RELEASE NOTES</p><h2>Versions & downloads</h2></div><span class="editor-chip">First version = latest</span></div>
+            <div class="editor-select-row"><div class="editor-field"><label for="version-select">Version to edit</label><select id="version-select"></select></div><div class="editor-inline-actions"><button type="button" id="add-version" class="editor-button">Add version</button><button type="button" id="make-latest" class="editor-button">Make latest</button><button type="button" id="delete-version" class="editor-button editor-button-danger">Remove</button></div></div>
+            <div class="editor-file-box"><div><h3>Connect your mod file</h3><p>Choose a file to fill in its name and path. <strong>The file stays on your device.</strong> Upload it separately to <code>downloads/</code> on GitHub, or paste a public GitHub Release download URL below.</p></div><div class="editor-inline-actions"><label class="editor-button editor-file-label" for="choose-mod">Choose mod file<input type="file" id="choose-mod" accept=".jar,.zip,.mrpack"></label><button type="button" id="upload-github" class="editor-button">Upload mod on GitHub</button></div></div>
+            <div id="version-fields" class="editor-field-grid"></div>
+          </section>
+          <section id="publish-guide" class="editor-panel">
+            <div class="editor-panel-heading"><div><p class="editor-eyebrow">READY WHEN YOU ARE</p><h2>Publish your changes</h2></div></div>
+            <ol class="editor-publish-steps"><li><strong>Upload your mod file.</strong><span>Open your repository’s <code>downloads/</code> folder, choose <strong>Add file → Upload files</strong>, and commit your file. For larger downloads, attach your file to a public GitHub Release.</span></li><li><strong>Export your content.</strong><span>Select <strong>Export content.json</strong>. Keep the downloaded file named <code>content.json</code>; your browser may otherwise add a number to the filename.</span></li><li><strong>Replace the repository’s content file.</strong><span>Upload the exported <code>content.json</code> to the repository root and commit. Alternatively, use <strong>Open GitHub editor</strong> and paste the exported JSON over the existing contents.</span></li><li><strong>Check your site.</strong><span>After GitHub Pages deploys the commit, refresh your site and test the download. The live website only changes after you publish through GitHub.</span></li></ol>
+            <div class="editor-inline-actions"><button type="button" id="export-bottom" class="editor-button editor-button-primary">Export content.json</button><button type="button" id="reset-content" class="editor-button editor-button-subtle">Reset to published content</button></div>
+          </section>
+        </div>
+      </div>
+    </form>
+    <noscript><div class="editor-errors">This content editor needs JavaScript. You can still edit <code>content.json</code> directly in GitHub.</div></noscript>
+  </main>
+  <footer class="editor-container editor-footer"><p>Changes stay in your browser until you publish them through GitHub.</p><a href="./index.html">Return to site</a></footer>
+  <div id="toast" class="editor-toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

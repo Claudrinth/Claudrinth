@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "site": {
+    "name": "Claudrinth",
+    "tagline": "Make Minecraft your own.",
+    "description": "Discover independent Minecraft mods on Claudrinth.",
+    "repository": "",
+    "branch": "main",
+    "defaultProject": "starter-mod",
+    "announcement": "Your new mod library starts here.",
+    "download": {
+      "title": "Ready for your next adventure?",
+      "message": "Thanks for downloading from Claudrinth. Choose a version that matches your Minecraft installation and mod loader.",
+      "buttonLabel": "Download file"
+    }
+  },
+  "projects": [
+    {
+      "id": "starter-mod",
+      "name": "Your Mod",
+      "summary": "Something new for your next world. Add your mod, tell its story, and make it yours.",
+      "icon": "assets/mod-icon.svg",
+      "author": "Your name",
+      "featured": true,
+      "tags": [
+        "Adventure",
+        "Utility"
+      ],
+      "gameVersions": [
+        "1.21.1"
+      ],
+      "loaders": [
+        "Fabric"
+      ],
+      "environment": "Client and server",
+      "license": "Choose your licence",
+      "updated": "2026-12-21",
+      "description": {
+        "headline": "Small changes. A whole new world.",
+        "intro": "Every great mod starts with an idea. This is the space to share yours.",
+        "sections": [
+          {
+            "title": "Meet your next favourite mod",
+            "body": "Welcome to your first Claudrinth project. Replace this text with what your mod does, who it is for, and what makes it worth adding to a world.\n\nThis is an editable template. The version and compatibility labels below are examples until you add your own mod.",
+            "bullets": []
+          },
+          {
+            "title": "A few things to look forward to",
+            "body": "Give players a quick look at the features that matter most.",
+            "bullets": [
+              "Your first feature — explain what players can do.",
+              "Your second feature — share what makes it different.",
+              "Your third feature — give them a reason to try it."
+            ]
+          },
+          {
+            "title": "Built for your way to play",
+            "body": "Add requirements, dependencies, supported environments, and anything players should know before installing. Use the Gallery tab for screenshots and the Changelog tab for release notes.",
+            "bullets": []
+          }
+        ]
+      },
+      "gallery": [
+        {
+          "src": "assets/gallery-world.svg",
+          "alt": "Original block landscape illustration with a mountain and green trees",
+          "caption": "Room for a new adventure. Replace this illustration with a screenshot of your mod."
+        },
+        {
+          "src": "assets/gallery-build.svg",
+          "alt": "Original block building illustration",
+          "caption": "Show players what they can create. Add your own images in the assets folder."
+        }
+      ],
+      "links": [],
+      "install": [
+        "For your real mod, list the Minecraft version and required loader here.",
+        "Tell players about any dependencies they need to install.",
+        "Explain where to place the downloaded file and how to launch the game."
+      ],
+      "versions": [
+        {
+          "id": "starter-1-0-0",
+          "name": "Your Mod 1.0.0",
+          "version": "1.0.0",
+          "channel": "release",
+          "date": "2026-12-21",
+          "gameVersions": [
+            "1.21.1"
+          ],
+          "loaders": [
+            "Fabric"
+          ],
+          "file": "downloads/claudrinth-demo.zip",
+          "fileName": "claudrinth-demo.zip",
+          "fileSize": "453 bytes",
+          "changelog": [
+            "Your first release starts here. Replace these notes with what is new in your mod.",
+            "This template includes a small test ZIP containing a readme, so you can try the download flow. It is not a Minecraft mod."
+          ],
+          "downloadTitle": "Your template download is ready",
+          "downloadMessage": "This is a test download. The ZIP contains a readme, not a Minecraft mod. Upload your own mod file to GitHub, then update this version and turn off the demo label.",
+          "downloadButtonLabel": "Download demo ZIP",
+          "demo": true
+        }
+      ]
+    }
+  ]
+}
