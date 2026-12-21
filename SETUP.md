@@ -1,133 +1,177 @@
-# Set up your Claudrinth website
+# Set up and update Claudrinth
 
-## 1. Put the template on GitHub
+Your website address is **<https://claudrinth.github.io/Claudrinth/>**. The repository is `claudrinth/Claudrinth`; preserve the capital **C** in its path.
 
-1. Extract the downloaded ZIP.
-2. On GitHub, create a repository named `claudrinth`. Choose **Public** for the straightforward GitHub Free Pages setup.
-3. Open the new repository and choose **uploading an existing file**. If it already has files, choose **Add file → Upload files**.
-4. Drag the extracted files and folders into the upload area. Upload the **contents**, not the ZIP and not an extra enclosing `claudrinth` folder. The first level should show `index.html`, `editor.html`, `content.json`, `assets/` and `downloads/`.
-5. Commit the upload to `main`. If GitHub offers a new branch or requires a pull request, merge that change into `main` before continuing.
-6. Include the empty `.nojekyll` file. If your file picker hides it, use **Add file → Create new file**, name the file `.nojekyll`, and commit it. It tells Pages to serve the static files directly.
+This update removes the public site editor and adds **Add a Mod**. Applying the files updates the website interface. Connecting the upload backend is a separate, one-time setup described in [backend/SETUP.md](backend/SETUP.md).
+
+## 1. Update the site you already uploaded
+
+1. Extract `Claudrinth-Upload-Update.zip` on your computer. This update package leaves out `content.json`, existing artwork and the `downloads` folder so your current site content is preserved. Use the full template ZIP only when starting a new site.
+2. Open your local Git repository—the folder containing your existing `index.html` and `.git` folder.
+3. Copy the extracted files and folders into that folder, preserving their structure and allowing the updated files to replace the old ones. Keep `index.html` directly at the repository root.
+4. Keep your existing `content.json` and downloads. If you use the full template package instead, preserve those files before copying. Also preserve an already configured `backend.json` on future updates.
+5. In Git Bash, run:
+
+```bash
+git add -A
+git commit -m "Add community mod uploads"
+git push
+```
+
+6. Wait for the Pages deployment to finish, then refresh the website.
+
+You can also upload the extracted files through GitHub’s **Add file → Upload files** screen and commit the changes there. Include `editor.html` and `assets/editor.js` from this update: they are retired stubs that disable the old editor even when you copy files over the old template.
+
+The previous **Manage site** page only edited a draft in the browser. Visitors could not publish that draft into your GitHub repository. This update removes the editing controls completely. Website wording is now maintained directly in GitHub.
+
+## 2. GitHub Pages settings
+
+For the existing site, keep:
+
+| Setting | Value |
+| --- | --- |
+| Repository | `claudrinth/Claudrinth` |
+| Source | Deploy from a branch |
+| Branch | `main` |
+| Folder | `/ (root)` |
+| Website | `https://claudrinth.github.io/Claudrinth/` |
+
+Find these settings under **Settings → Pages → Build and deployment**. Save if you change them. GitHub describes this [publishing workflow](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
+
+### Starting a new repository instead
+
+1. Extract the ZIP and create a public repository.
+2. Upload the extracted **contents**, including folders, so `index.html` is at the top level. Uploading only the ZIP will not publish its contents.
+3. Include the empty `.nojekyll` file. If your file picker hides it, use **Add file → Create new file**, name it `.nojekyll`, and commit it.
+4. Commit to `main`, then select **Deploy from a branch → main → / (root)** in Pages settings.
+5. Use the website address shown by GitHub. Update the backend URLs to match your new address before enabling sign-in.
 
 GitHub supports uploading files and folders in its [file upload screen](https://docs.github.com/en/repositories/working-with-files/managing-files/adding-a-file-to-a-repository).
 
-## 2. Turn on the website
+## 3. Enable Add a Mod uploads
 
-1. Open the repository's **Settings**.
-2. Open **Pages** in the sidebar.
-3. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
-4. Set the branch to **main** and the folder to **/ (root)**.
-5. Click **Save**.
-6. When the deployment finishes, use the **Visit site** link shown in Pages settings.
+GitHub Pages hosts the website’s static files. The upload service stores visitor files and project records separately in Supabase. GitHub documents [Pages as static hosting](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
 
-GitHub documents [these publishing settings](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site). The site URL for a normal project repository is `https://YOUR-USERNAME.github.io/claudrinth/`. Renaming the repository changes that URL. Internal links in this template are relative, so the template supports both a project folder and a root domain.
+Follow the complete [backend setup guide](backend/SETUP.md). It covers:
 
-## 3. Change the name and wording
+1. Creating a Supabase project.
+2. Applying `backend/schema.sql` to create the database, storage and access policies.
+3. Configuring GitHub as the sign-in provider.
+4. Adding the correct website and sign-in return URLs, including the `/Claudrinth/` path.
+5. Entering the Supabase project URL and **publishable key** in `backend.json`, then committing it to GitHub.
 
-Open `content.json` in GitHub, click the pencil to edit it, and change the text between quotation marks. Commit the edit when finished. JSON needs commas between properties and no comma after the last property in an object or array.
+The configuration file has two fields:
 
-Key settings:
+```json
+{
+  "supabaseUrl": "https://YOUR-PROJECT-REF.supabase.co",
+  "publishableKey": "sb_publishable_YOUR-PUBLISHABLE-KEY"
+}
+```
+
+Use the actual values from your project. The publishable key is intended for the website client; a secret or service-role key is not. Keep those private server keys out of the repository.
+
+If both settings are empty, the package remains valid and the site displays its static projects. **Add a Mod** then explains that uploads are not connected. Filling in the file alone is insufficient: the database/storage policies and GitHub sign-in provider must also be configured.
+
+These files prepare the integration. They do not create an external account, configure an external service, or publish changes to your live site automatically.
+
+## 4. How a visitor adds a mod
+
+After the backend is connected:
+
+1. Open **Add a Mod**.
+2. Choose **Continue with GitHub** and sign in with a free GitHub account.
+3. Enter the mod’s name, creator name, summary, description and tags.
+4. Choose the release file: a compiled **`.jar` or `.zip` up to 25 MiB**.
+5. Enter the release version, supported Minecraft versions, loaders, environment and licence.
+6. Optionally choose a **PNG, JPEG or WebP icon up to 2 MiB**.
+7. Optionally add installation steps, release notes and a message to show before the download.
+8. Select **Upload mod** and keep the page open while it uploads.
+9. Follow the confirmed result to the published mod page.
+
+Choosing a file alone does not send it. Uploading begins when the form is submitted. The backend checks that the stored files exist before publishing the project. If upload or publication stops partway through, the submitter can retry publication or discard the unfinished draft from the upload page.
+
+Each submission currently creates **one initial release version**. Existing multi-version projects maintained in `content.json` continue to work as before. The discovery catalog loads the newest **250 community mods** as well as the static projects. Older community projects still open through their direct links.
+
+## 5. Change site wording in GitHub
+
+Open `content.json` in GitHub, click the pencil, edit the text and commit. JSON needs commas between properties, quotation marks around text, and no comma after the final property in an object or array.
 
 | Setting | What it changes |
 | --- | --- |
-| `site.name` | Website name, initially `Claudrinth` |
-| `site.tagline` | Short site description |
-| `site.repository` | Your GitHub `owner/repository`, for example `alex/claudrinth` |
-| `site.branch` | Branch used by the editor's GitHub links, normally `main` |
-| `site.defaultProject` | Project ID to show when the page opens |
+| `site.name` | Website name |
+| `site.tagline` | Short site tagline |
+| `site.repository` | Repository link: `claudrinth/Claudrinth` for this site |
+| `site.branch` | Repository branch, normally `main` |
+| `site.defaultProject` | Static project to show when the site opens |
 | `site.download.title` | Default download dialog heading |
 | `site.download.message` | Default message before a download |
 | `site.download.buttonLabel` | Default download confirmation button wording |
-| `projects[0].name` | First mod's display name |
-| `projects[0].summary` | Short mod description |
-| `projects[0].description` | Main description heading, introduction and sections |
-| `projects[0].versions` | Available files, compatibility and changelog |
+| `projects[0].name` | First static mod’s name |
+| `projects[0].description` | Its heading, introduction and description sections |
+| `projects[0].versions` | Its files, release notes and compatibility |
 
-Content is treated as text, so you do not need to write HTML. A project's `description.sections` can contain a heading (`title`), paragraph text (`body`) and a list (`bullets`).
+Content is displayed as text. A description section can contain `title`, `body` and `bullets`. Each static version can override the site’s download wording with `downloadTitle`, `downloadMessage` and `downloadButtonLabel`; leave the overrides empty or remove them to use the defaults.
 
-Each version can override the default download wording using `downloadTitle`, `downloadMessage` and `downloadButtonLabel`. Leave overrides empty or remove them to use the site defaults.
+Community uploads are stored in Supabase and are not written into `content.json` or the GitHub repository.
 
-## 4. Upload your actual mod
+## 6. Replace the starter demo with an owner-managed mod
 
-1. In the GitHub repository, open the `downloads` folder.
-2. Choose **Add file → Upload files** and upload your compiled mod, for example `my-mod-1.0.0.jar`.
-3. Commit the upload to `main`.
-4. Edit the corresponding version in `content.json`. Set `file` to `downloads/my-mod-1.0.0.jar` and `fileName` to `my-mod-1.0.0.jar`.
-5. Update the project name, version number, release date, supported Minecraft versions, loaders and changelog to match the uploaded file. Update the displayed `fileSize`, or leave it empty.
-6. Once a real mod has been uploaded and linked, set `demo` to `false`. Replace the demo `downloadTitle`, `downloadMessage` and `downloadButtonLabel`, or leave all three empty to use the site-wide download wording.
-7. Commit the changes. After Pages republishes, open your site and test the download.
+The starter download is a ZIP containing a readme, not a playable Minecraft mod. To replace it:
 
-For example, these fields inside an existing version could be changed to:
+1. Open the repository’s `downloads` folder.
+2. Choose **Add file → Upload files**, upload your compiled mod, and commit.
+3. Edit the relevant version in `content.json`. Set `file` to its exact relative path and `fileName` to its filename, for example:
 
 ```json
 {
   "file": "downloads/my-mod-1.0.0.jar",
   "fileName": "my-mod-1.0.0.jar",
   "fileSize": "2.4 MB",
-  "downloadMessage": "Thanks for downloading! Put this file in your mods folder and use the matching Minecraft version and loader.",
+  "downloadMessage": "Thanks for downloading! Use the matching Minecraft version and loader.",
   "demo": false
 }
 ```
 
-This is a partial example: keep the version's other fields. Filenames are case-sensitive on the published site. Use a relative path without a starting slash. Use a distinct filename for each release so older versions keep working.
+This is a partial example; retain the version’s other properties. Update its name, release date, compatibility and release notes. Replace the demo `downloadTitle`, `downloadMessage` and `downloadButtonLabel`, or leave all three empty to use the site-wide wording.
 
-### Larger files: use GitHub Releases
+Filenames are case-sensitive. Use relative paths without a leading slash and a different filename for each release so older versions remain available.
 
-GitHub's browser repository upload limit is **25 MiB per file**. For a larger mod, create a public release in the repository, attach the mod as a release asset, and publish the release. Copy the asset's **download link**, then paste that HTTPS URL into the version's `file` field. Keep `fileName` as the desired filename.
+### Larger owner-managed files
 
-A direct asset URL looks like this:
+GitHub’s browser repository upload limit is **25 MiB per file**. For larger files, create a public GitHub Release, attach the mod, and copy the asset’s direct download URL into the version’s `file` field. The path should look like:
 
 ```text
-https://github.com/YOUR-USERNAME/claudrinth/releases/download/v1.0.0/my-mod-1.0.0.jar
+https://github.com/claudrinth/Claudrinth/releases/download/v1.0.0/my-mod-1.0.0.jar
 ```
 
-Use the actual link GitHub gives your uploaded asset. A repository `/blob/` URL opens a file viewer and is not a direct mod download. A private repository's release asset will require access and will not work for everyone.
+Use the link GitHub gives your actual asset. A `/blob/` URL opens a repository viewer and is not the direct file download. Private release assets require access and are unsuitable for public downloads.
 
-GitHub documents the [25 MiB browser upload limit](https://docs.github.com/en/repositories/working-with-files/managing-files/adding-a-file-to-a-repository) and requires [each Release asset to be under 2 GiB](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases). Its [published Pages site limit is 1 GB](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits), so keeping larger binaries in Releases helps the website stay small. Limits checked against GitHub's documentation on 21 December 2026.
+Sources: GitHub’s [browser upload limit](https://docs.github.com/en/repositories/working-with-files/managing-files/adding-a-file-to-a-repository) and [Release asset documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases). These GitHub limits are separate from the community uploader’s 25 MiB cap.
 
-## 5. Use the visual editor
+## 7. Add static versions, projects and images
 
-1. On the published website, open **Manage site**, or add `editor.html` to its URL.
-2. Edit the site, project and version fields.
-3. You can choose a mod file from your computer to fill its filename, relative download path and size. The file stays on your computer until you upload it to GitHub.
-4. Export `content.json` from the editor.
-5. In GitHub, upload the exported file at the repository root to replace the existing `content.json`, then commit. If your browser named the export `content (1).json`, rename it to `content.json` first.
-6. Upload any newly selected mod files into `downloads/` and any new images into `assets/`.
+- **New static version:** add an object to the project’s `versions` array with a unique ID. Put the newest version first; it supplies the main download button.
+- **Another static project:** add an object to `projects` with a unique lowercase ID, such as `better-tools`. Set `site.defaultProject` if it should be the starting page.
+- **Screenshots:** upload images into `assets/`, then set the project’s `gallery` entries with `src`, descriptive `alt` text and `caption`.
+- **Project icon:** change the project’s `icon` path.
+- **Links:** add entries such as `{ "label": "Source code", "url": "https://github.com/claudrinth/my-mod" }` to the project’s `links` array.
 
-The editor is a browser-based helper, not a signed-in admin panel. Its drafts stay in your browser; other visitors cannot use it to write to your GitHub repository. Publish by committing the exported file through GitHub. The editor's GitHub buttons work after you set `site.repository` and `site.branch`.
-
-## 6. Add versions, projects and screenshots
-
-**New version:** add an entry to the relevant `versions` array, or use the editor's version controls. Give it a unique `id` within that project. Put the newest version first; the first entry supplies the main download. Older versions remain available in **Versions**.
-
-**Another mod:** duplicate a project in the editor or add an object to the `projects` array. Give it a unique lowercase `id`, such as `better-tools`. It will appear in discovery/search. Update `site.defaultProject` if you want it to become the initial page.
-
-**Screenshots:** upload images into `assets/`. Change a project's `gallery` entries to use those image paths, and add descriptive `alt` text and a `caption`. Change `icon` to replace the project icon. Example:
-
-```json
-{
-  "src": "assets/my-mod-screenshot.png",
-  "alt": "The mod's new tool menu open in a Minecraft world",
-  "caption": "The new tool menu"
-}
-```
-
-**Links:** populate a project's `links` array with objects such as `{ "label": "Source code", "url": "https://github.com/YOUR-USERNAME/my-mod" }`.
-
-## 7. Make the repository reusable
-
-To show GitHub's **Use this template** button, open the repository's **Settings → General** and select **Template repository**. This lets you create additional websites from the same files. GitHub explains the [template repository setting here](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-template-repository).
+To reuse the website as a GitHub template, select **Settings → General → Template repository**. GitHub documents the [template repository setting](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-template-repository). Each separate website needs its own intended backend configuration.
 
 ## Troubleshooting
 
 | Problem | Check |
 | --- | --- |
-| GitHub shows a README instead of the website | Use the Pages URL, not the repository URL. Ensure `index.html` is at the selected publishing root. |
-| Page says it cannot load content | Confirm `content.json` exists at the root and contains valid JSON. Local previews need an HTTP server. |
-| Download returns 404 | Match the exact uploaded path and capitalisation. Check that the file was committed and Pages has republished. |
-| Changes are missing | Check the Pages deployment under the repository's Actions tab, then refresh the published page. Confirm you edited the configured branch. |
-| GitHub editor buttons do not open your repository | Set `site.repository` to `owner/repository` without an `https://` prefix, and set the correct branch. |
-| The file picked in the visual editor is not downloadable | Picking the file fills metadata only. Upload the file to GitHub separately. |
-| Someone else's browser does not see your editor draft or bookmarks | Drafts and bookmarks are local to each browser. Commit exported content to publish changes for everyone. |
+| Manage site still appears | Commit all updated files, confirm the Pages deployment succeeded, then refresh. Include the retired editor stubs. |
+| Add a Mod says uploads are not connected | Complete `backend/SETUP.md`, fill both values in `backend.json`, commit and refresh. |
+| GitHub sign-in fails or returns to the wrong address | Check the OAuth callback and allowed return URLs from `backend/SETUP.md`. Preserve `/Claudrinth/` and its capital C. |
+| An upload fails | Confirm file type and size, sign-in status and backend setup. Keep any returned draft ID and use the page’s retry/discard controls. |
+| An uploaded file is not in the catalog | It may be an unpublished draft. Retry publication once its files have uploaded; only published records appear publicly. |
+| An older mod is missing from search | Discovery includes the newest 250 community mods. Open its saved direct project link. |
+| GitHub shows README content | Open the Pages URL, and ensure `index.html` is at the configured publishing root. |
+| Static download returns 404 | Match the uploaded path and filename case; confirm the file was committed and Pages republished. |
+| Changes are missing | Check the Pages deployment in Actions, refresh, and confirm the selected branch. |
+| A local preview cannot load content | Serve the folder over HTTP instead of double-clicking an HTML file. |
 
-For an optional pre-publication check, run `python scripts/validate.py` from the extracted folder. It checks required files, content structure and local image/download paths. It reports remote URLs without fetching them; test those links yourself after publication.
+For an optional package check, run `python scripts/validate.py`. It checks file paths, content and configuration shape. It accepts unconfigured backend settings and reports them as such. It does not verify live Supabase access or OAuth, and it does not fetch external downloads; test those after setup.

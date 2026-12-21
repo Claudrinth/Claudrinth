@@ -1,4 +1,5 @@
 import {escapeHTML as e, safeURL, loadContent, githubURL, notify} from './shared.js';
+import {loadCommunityProjects} from './backend.js';
 
 const icons = {
   download: '<path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/>',
@@ -25,6 +26,7 @@ const storageKey = `claudrinth.saved.v1:${new URL('../', import.meta.url).pathna
 let content;
 let currentProject;
 let currentTab = 'description';
+let communityState = {loading:true,configured:false,hasMore:false,error:''};
 let saved = readSaved();
 const app = document.querySelector('#app');
 
@@ -80,7 +82,8 @@ function route() {
   const project = content.projects.find(p => p.id === id);
   if (!project) {
     currentProject = null;
-    app.innerHTML = `<div class="container"><section class="panel empty-state"><h1>Project not found</h1><p>This project may have been renamed or removed.</p><button class="btn primary" data-action="discover">Browse projects</button></section></div>`;
+    if (id.startsWith('community-') && communityState.loading) app.innerHTML = '<div class="container"><section class="panel empty-state" role="status"><h1>Loading your mod…</h1><p>Checking the community catalogue.</p></section></div>';
+    else app.innerHTML = `<div class="container"><section class="panel empty-state"><h1>${communityState.error && id.startsWith('community-') ? 'Community mods are temporarily unavailable' : 'Project not found'}</h1><p>${communityState.error && id.startsWith('community-') ? 'Please refresh and try again shortly.' : 'This project may have been renamed or removed.'}</p><button class="btn primary" data-action="discover">Browse projects</button></section></div>`;
     return;
   }
   const tab = tabs.includes(params.get('tab')) ? params.get('tab') : 'description';
@@ -126,7 +129,7 @@ function descriptionPanel(project) {
     <div class="description-hero"><img class="hero-art" src="assets/hero-world.svg" alt="" width="1200" height="540"><div class="hero-copy"><span class="eyebrow">${e(content.site.tagline || 'Made for Minecraft')}</span><h2>${e(headline || project.name)}</h2>${intro ? `<p>${e(intro)}</p>` : ''}</div></div>
     <div class="prose">${sections.map(section => `<section>${section.title ? `<h2>${e(section.title)}</h2>` : ''}${paragraphs(section.body)}${section.bullets?.length ? `<ul class="feature-list">${section.bullets.map(b => `<li>${icon('check')}<span>${e(b)}</span></li>`).join('')}</ul>` : ''}</section>`).join('')}
     <div class="install-callout"><div>${icon('box')}<div><h3>Ready to get started?</h3><p>Find the right version and installation steps.</p></div></div><button type="button" class="btn secondary" data-action="install">How to install</button></div></div>
-    </article>${project.versions[0].demo ? '<div class="template-note">This is your starter project. Edit its content and add your mod in <a href="editor.html">Manage site</a> or directly in GitHub.</div>' : ''}`;
+    </article>${project.versions[0].demo ? '<div class="template-note">Have a creation of your own? <a href="add-mod.html">Add a Mod</a> and share it with the community.</div>' : ''}`;
 }
 
 function galleryPanel(project) {
@@ -260,17 +263,20 @@ function openGallery(index) {
 
 function openDiscover() {
   if (!content) return;
-  const dialog = showDialog('Discover projects',`<label class="sr-only" for="project-search">Search projects</label><div class="search-field">${icon('search')}<input type="search" class="search-input" id="project-search" placeholder="Search mods, creators, or tags…" autocomplete="off"></div><label class="saved-filter"><input type="checkbox" id="saved-only"> Saved on this device</label><p id="project-count" class="small muted" role="status"></p><div class="project-results" id="project-results"></div>`,'','discovery-modal');
+  const dialog = showDialog('Discover projects',`<label class="sr-only" for="project-search">Search projects</label><div class="search-field">${icon('search')}<input type="search" class="search-input" id="project-search" placeholder="Search mods, creators, or tags…" autocomplete="off"></div><label class="saved-filter"><input type="checkbox" id="saved-only"> Saved on this device</label><p id="project-count" class="small muted" role="status"></p><p id="community-status" class="small muted"></p><div class="project-results" id="project-results"></div>`,'','discovery-modal');
   const input = dialog.querySelector('#project-search');
   const onlySaved = dialog.querySelector('#saved-only');
   const render = () => {
     const query = input.value.trim().toLocaleLowerCase();
     const results = content.projects.filter(p => (!onlySaved.checked || saved.has(p.id)) && [p.name,p.summary,p.author,...(p.tags || []),...(p.loaders || [])].join(' ').toLocaleLowerCase().includes(query)).sort((a,b) => Number(Boolean(b.featured))-Number(Boolean(a.featured)));
     dialog.querySelector('#project-count').textContent = `${results.length} ${results.length === 1 ? 'project' : 'projects'}`;
+    dialog.querySelector('#community-status').textContent = communityState.loading ? 'Loading community mods…' : communityState.error ? 'Community mods could not be loaded. Refresh to try again.' : communityState.hasMore ? 'Showing the latest 250 community mods. Older project links still work.' : '';
     dialog.querySelector('#project-results').innerHTML = results.length ? results.map(project => `<button type="button" class="project-result" data-open-project="${e(project.id)}"><img src="${e(projectIcon(project))}" width="52" height="52" alt=""><div><h3>${e(project.name)}</h3><p>${e(project.summary)}</p><div class="tag-list">${pills(project.tags)}</div></div>${saved.has(project.id) ? icon('bookmark') : ''}</button>`).join('') : '<div class="empty-state"><h3>No projects found</h3><p>Try a different search or turn off the saved filter.</p></div>';
   };
   input.addEventListener('input',render);
   onlySaved.addEventListener('change',render);
+  document.addEventListener('catalogloaded',render);
+  dialog.addEventListener('close',() => document.removeEventListener('catalogloaded',render),{once:true});
   dialog.addEventListener('click',event => {
     const button = event.target.closest('[data-open-project]');
     if (!button) return;
@@ -332,6 +338,16 @@ try {
   document.querySelectorAll('[data-site-tagline]').forEach(node => { node.textContent = content.site.tagline || ''; });
   document.querySelector('a.brand')?.setAttribute('aria-label',`${content.site.name} home`);
   route();
+  loadCommunityProjects().then(result => {
+    communityState = {...result,loading:false,error:''};
+    content.projects.push(...result.projects);
+    route();
+    document.dispatchEvent(new Event('catalogloaded'));
+  }).catch(() => {
+    communityState = {loading:false,configured:true,hasMore:false,error:'unavailable'};
+    route();
+    document.dispatchEvent(new Event('catalogloaded'));
+  });
 } catch (error) {
-  app.innerHTML = `<div class="container"><section class="panel empty-state config-error"><h1>Let’s fix the content file</h1><p>The template is ready, but its content could not be loaded.</p><pre>${e(error.message)}</pre><a class="btn primary" href="editor.html">Open content editor</a><a class="btn secondary" href="SETUP.md">Read setup guide</a></section></div>`;
+  app.innerHTML = `<div class="container"><section class="panel empty-state config-error"><h1>The site could not load its content</h1><p>Please try again later. The site owner may need to check the content file in GitHub.</p><pre>${e(error.message)}</pre><a class="btn primary" href="./">Reload page</a></section></div>`;
 }

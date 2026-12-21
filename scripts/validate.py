@@ -18,6 +18,7 @@ class Validator:
         self.errors: list[str] = []
         self.external: set[str] = set()
         self.checked_files: set[str] = set()
+        self.notes: list[str] = []
 
     def fail(self, location: str, message: str) -> None:
         self.errors.append(f"{location}: {message}")
@@ -121,14 +122,62 @@ class Validator:
             return
         self.checked_files.add(decoded_path)
 
+    def backend_config(self) -> None:
+        try:
+            raw = (self.root / "backend.json").read_text(encoding="utf-8-sig")
+            config = json.loads(raw)
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            self.fail("backend.json", str(exc))
+            return
+        if not isinstance(config, dict):
+            self.fail("backend.json", "must be an object")
+            return
+        # Report only field names and checks, never key values.
+        if any(isinstance(value, str) and value.strip().startswith("sb_secret_") for value in config.values()):
+            self.fail("backend.json", "contains a secret server key; remove it and use only the publishable key")
+        project_url = config.get("supabaseUrl")
+        publishable_key = config.get("publishableKey")
+        valid_url_type = self.text(project_url, "backend.supabaseUrl", required=False)
+        valid_key_type = self.text(publishable_key, "backend.publishableKey", required=False)
+        if not valid_url_type or not valid_key_type:
+            return
+        project_url = project_url.strip()
+        publishable_key = publishable_key.strip()
+        if not project_url and not publishable_key:
+            self.notes.append("Backend is not connected: both settings are empty. Static projects work; Add a Mod requires backend setup.")
+            return
+        if not project_url or not publishable_key:
+            self.fail("backend.json", "configure both supabaseUrl and publishableKey, or leave both empty")
+            return
+        try:
+            parsed = urlsplit(project_url)
+            is_project_url = (
+                parsed.scheme == "https"
+                and re.fullmatch(r"[a-z0-9-]+\.supabase\.co", parsed.hostname or "")
+                and not parsed.username and not parsed.password
+                and parsed.port is None
+                and parsed.path in ("", "/")
+                and not parsed.query and not parsed.fragment
+            )
+        except ValueError:
+            is_project_url = False
+        if not is_project_url:
+            self.fail("backend.supabaseUrl", "must be an HTTPS project URL at a subdomain of supabase.co, without a path, port or credentials")
+        if not re.fullmatch(r"sb_publishable_[A-Za-z0-9_-]+", publishable_key):
+            self.fail("backend.publishableKey", "must be a Supabase publishable key beginning with sb_publishable_; server secrets are not supported")
+        self.notes.append("Backend configuration shape checked. Live database, storage and OAuth setup were not contacted.")
+
     def run(self) -> None:
         required_files = (
             "index.html", "editor.html", "content.json", ".nojekyll",
             "assets/app.js", "assets/shared.js", "assets/styles.css",
-            "assets/editor.js", "assets/editor.css",
+            "assets/editor.js", "add-mod.html", "assets/add-mod.js",
+            "assets/add-mod.css", "assets/backend.js", "assets/vendor/supabase.js",
+            "backend.json", "backend/schema.sql",
         )
         for filename in required_files:
             self.url(filename, "package", local_file=True)
+        self.backend_config()
         try:
             raw = (self.root / "content.json").read_text(encoding="utf-8-sig")
             data = json.loads(raw)
@@ -223,6 +272,8 @@ def main() -> int:
             print(f"- {error}", file=sys.stderr)
         return 1
     print(f"Validation passed. Checked {len(validator.checked_files)} local files and content structure.")
+    for note in validator.notes:
+        print(note)
     if validator.external:
         print(f"{len(validator.external)} external HTTPS URL(s) were not fetched; test those links after publishing.")
     return 0
