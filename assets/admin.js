@@ -5,12 +5,14 @@ import {projectHref} from './routes.js?v=5.0.0';
 
 const $ = selector => document.querySelector(selector);
 let service;
-const displayError = err => {
+const displayError = (err,{customReviews=false}={}) => {
   const message=String(err?.message || err?.details || err || 'Request failed.');
+  if (String(err?.code||'')==='42501' || /permission denied|admin access required|42501/i.test(message))
+    return message + ' Check that you are signed in and your current Supabase account UID is listed as an administrator.';
+  if (/admin_save_claudrinth_review|review_source|006_admin_custom_reviews/i.test(message) || (customReviews && /schema cache|PGRST202|Could not find/i.test(message+' '+String(err?.code||''))))
+    return message + ' Run backend/migrations/006_admin_custom_reviews.sql in Supabase, then reload this page.';
   if (/function.*moderate_claudrinth_project|schema cache|PGRST202|Could not find/i.test(message))
     return message + ' Check that migration 005_creator_reviews_moderation.sql was successfully run in Supabase, then refresh its schema cache.';
-  if (/permission denied|admin access required|42501/i.test(message))
-    return message + ' Check that your current Supabase account UID is listed as an administrator.';
   return message;
 };
 const setStatus = msg => {$('#admin-status').textContent=msg;};
@@ -23,40 +25,158 @@ async function loadHistory(){
   $('#admin-history').innerHTML=(data||[]).map(r=>`<div class="admin-log-row"><time>${new Date(r.created_at).toLocaleString()}</time> <strong>${e(r.action)}</strong><span>${e(r.project_id||r.review_id||'')}</span><pre>${e(JSON.stringify(r.details||{}))}</pre></div>`).join('') || '<p class="muted">No moderation actions yet.</p>';
 }
 
-async function showReviews(row,root){
-  const area=root.querySelector('[data-admin-reviews]');
-  area.innerHTML='<p class="muted">Loading reviews…</p>';
-  const {data,error}=await service.client.rpc('admin_claudrinth_reviews',{p_project_id:row.id});
-  if(error){area.textContent=displayError(error);return;}
-  area.replaceChildren();
-  for(const review of data||[]){
-    const card=document.createElement('article');card.className='admin-review';
-    card.innerHTML=`<strong>${e(review.display_name)}</strong> ${review.moderator_review?'<span class="badge">Moderator review</span>':''}<span class="muted">${review.rating}★ · ${e(review.status)}</span><p>${e(review.body)}</p>`;
-    const button=document.createElement('button');button.type='button';button.className='btn secondary';button.textContent=review.status==='published'?'Hide review':'Restore review';
-    button.addEventListener('click',async()=>{
-      const reason=prompt('Reason for review moderation (at least 8 characters):');if(reason===null)return;
-      if(reason.trim().length<8){alert('Please enter at least 8 characters.');return;}
-      button.disabled=true;
-      try{
-        const {error}=await service.client.rpc('moderate_claudrinth_review',{p_review_id:review.id,p_hide:review.status==='published',p_reason:reason.trim()});
-        if(error)throw error;
-        await showReviews(row,root);await loadHistory();
-      }catch(err){alert(displayError(err));}finally{button.disabled=false;}
-    });card.append(button);area.append(card);
-  }
-  if(!data?.length)area.textContent='No reviews for this project.';
+const reviewIcon = '<svg class="icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m12 2.5 3 6.2 6.9 1-5 4.9 1.2 6.9-6.1-3.3-6.1 3.3 1.2-6.9-5-4.9 6.9-1z"/></svg>';
+
+// Saving and refreshing are separate operations. A failed refresh must never
+// report that a confirmed write failed or invite a duplicate review submission.
+async function refreshReviewViews(row,root,feedback,successMessage,{saved=true}={}){
+  feedback.textContent=saved?successMessage+' Refreshing reviews…':'Refreshing review information…';
+  const outcomes=await Promise.allSettled([
+    showReviews(row,root),loadStats(row,root,{throwOnError:true}),loadHistory()
+  ]);
+  const failed=outcomes.find(result=>result.status==='rejected');
+  feedback.textContent=failed
+    ? (saved?successMessage+' The change is saved, but some information could not refresh.':'Some review information could not refresh.')+' Use Refresh reviews to try again. '+displayError(failed.reason,{customReviews:true})
+    : successMessage;
 }
 
-async function loadStats(row,root){
+function setReviewEditor(root,review=null){
+  const form=root.querySelector('[data-custom-review-form]');
+  if(!form || form.dataset.saving==='true')return;
+  form.dataset.reviewId=review?.id||'';
+  form.elements.displayName.value=review?.display_name||'';
+  form.elements.rating.value=String(review?.rating||5);
+  form.elements.body.value=review?.body||'';
+  form.elements.note.value='';
+  text(form,'[data-review-editor-title]',review?'Edit custom review':'Create custom review');
+  text(form,'[type="submit"]',review?'Save review changes':'Publish custom review');
+  text(form,'[data-custom-review-status]',review?.status==='hidden'?'This review is hidden. Saving edits keeps it hidden; use Restore review to publish it again.':'');
+  form.querySelector('[data-new-custom-review]').hidden=!review;
+}
+
+function mountCustomReviewEditor(getRow,root){
+  const holder=root.querySelector('[data-custom-review-editor]');
+  holder.innerHTML=`<form class="admin-custom-review-form" data-custom-review-form data-review-id=""><h3 data-review-editor-title>Create custom review</h3><p class="small muted">Choose a public display name, rating and review. These reviews show an <strong>Admin-created</strong> label. They count in the review total; the community rating comes from account reviews.</p><div class="admin-review-fields"><label>Display name<input name="displayName" type="text" required maxlength="60" autocomplete="off" placeholder="Name shown on the review"></label><label>Star rating<select name="rating" required><option value="5">5 stars</option><option value="4">4 stars</option><option value="3">3 stars</option><option value="2">2 stars</option><option value="1">1 star</option></select></label></div><label>Review text<textarea name="body" rows="4" required minlength="15" maxlength="2000" placeholder="Write the review (15–2,000 characters)."></textarea></label><label>Moderation note (optional)<input name="note" type="text" maxlength="500" placeholder="Only saved in moderation history"></label><div class="admin-action-bottom"><button type="submit" class="btn primary">Publish custom review</button><button type="button" class="btn secondary" data-new-custom-review hidden>Create another review</button></div><p role="status" aria-live="polite" class="small" data-custom-review-status></p></form>`;
+  const form=holder.querySelector('form');
+  const feedback=form.querySelector('[data-custom-review-status]');
+  const submit=form.querySelector('[type="submit"]');
+  const another=form.querySelector('[data-new-custom-review]');
+  another.addEventListener('click',()=>{setReviewEditor(root);form.elements.displayName.focus();});
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(form.dataset.saving==='true')return;
+    const name=form.elements.displayName.value.trim();
+    const rating=Number(form.elements.rating.value);
+    const body=form.elements.body.value.trim();
+    const note=form.elements.note.value.trim();
+    if(!name || name.length>60){feedback.textContent='Enter a display name of 1–60 characters.';return;}
+    if(!Number.isInteger(rating)||rating<1||rating>5){feedback.textContent='Choose a rating from 1 to 5 stars.';return;}
+    if(body.length<15||body.length>2000){feedback.textContent='Write a review of 15–2,000 characters.';return;}
+    if(note.length>500){feedback.textContent='Keep the moderation note to 500 characters or fewer.';return;}
+    const wasEditing=!!form.dataset.reviewId;
+    const row=getRow();
+    form.dataset.saving='true';submit.disabled=true;another.disabled=true;
+    feedback.textContent=wasEditing?'Saving review changes…':'Publishing custom review…';
+    try{
+      let saved;
+      try{
+        const {data,error}=await service.client.rpc('admin_save_claudrinth_review',{
+          p_project_id:row.id,p_display_name:name,p_rating:rating,p_body:body,
+          p_review_id:form.dataset.reviewId||null,p_note:note
+        });
+        if(error)throw error;
+        if(!data?.id || data.project_id!==row.id || data.review_source!=='admin')throw new Error('The server did not confirm this custom review.');
+        saved=data;
+      }catch(err){feedback.textContent='Could not save review: '+displayError(err,{customReviews:true});}
+      if(saved){
+        // Keep the submitted text and bind the form to the confirmed row, so a
+        // second save edits it. Creating another review is an explicit action.
+        form.dataset.reviewId=saved.id;
+        text(form,'[data-review-editor-title]','Edit custom review');
+        submit.textContent='Save review changes';another.hidden=false;
+        const success=saved.status==='hidden'?'Review changes saved. This review remains hidden.':wasEditing?'Custom review updated.':'Custom review published.';
+        await refreshReviewViews(row,root,feedback,success);
+      }
+    }finally{form.dataset.saving='false';submit.disabled=false;another.disabled=false;}
+  });
+}
+
+async function showReviews(row,root){
+  const area=root.querySelector('[data-admin-reviews]');
+  const status=root.querySelector('[data-review-list-status]');
+  const request=Number(root.dataset.reviewRequest||0)+1;
+  root.dataset.reviewRequest=String(request);
+  status.textContent='Loading reviews…';
+  let data;
+  try{
+    const result=await service.client.rpc('admin_claudrinth_reviews',{p_project_id:row.id});
+    if(result.error)throw result.error;
+    data=result.data||[];
+  }catch(err){
+    if(root.dataset.reviewRequest===String(request))status.textContent='Could not load reviews: '+displayError(err,{customReviews:true});
+    throw err;
+  }
+  if(!root.isConnected || root.dataset.reviewRequest!==String(request))return;
+  area.replaceChildren();
+  status.textContent=data.length?`${data.length} ${data.length===1?'review':'reviews'}, including hidden reviews.`:'No reviews for this project yet.';
+  for(const review of data){
+    const custom=review.review_source==='admin';
+    const card=document.createElement('article');card.className='admin-review';card.dataset.reviewId=review.id;
+    const origin=custom?'Admin-created':review.moderator_review?'Moderator account':'Account review';
+    card.innerHTML=`<div class="admin-review-heading"><strong>${e(review.display_name)}</strong><span class="admin-review-origin">${origin}</span><span class="admin-review-rating">${reviewIcon}${Number(review.rating)} / 5</span><span class="muted">${review.status==='hidden'?'Hidden':'Published'}</span></div><p>${e(review.body)}</p><div class="admin-review-controls"></div>`;
+    const controls=card.querySelector('.admin-review-controls');
+    if(custom){
+      const edit=document.createElement('button');edit.type='button';edit.className='btn secondary';edit.textContent='Edit custom review';
+      edit.addEventListener('click',()=>{
+        setReviewEditor(root,review);
+        root.querySelector('[data-custom-review-form] [name="displayName"]').focus();
+      });
+      controls.append(edit);
+    }
+    const hiding=review.status==='published';
+    const action=hiding?'Hide review':'Restore review';
+    const details=document.createElement('details');details.className='admin-review-moderation';
+    details.innerHTML=`<summary>${action}</summary><form><label>Reason (8–500 characters)<textarea name="reason" rows="2" required minlength="8" maxlength="500" placeholder="Explain this moderation action"></textarea></label><button type="submit" class="btn secondary">${action}</button><p class="small" role="status" data-review-action-status></p></form>`;
+    controls.append(details);
+    const form=details.querySelector('form');
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();if(form.dataset.saving==='true')return;
+      const reason=form.elements.reason.value.trim();
+      const feedback=form.querySelector('[data-review-action-status]');
+      if(reason.length<8||reason.length>500){feedback.textContent='Enter a reason of 8–500 characters.';return;}
+      const button=form.querySelector('[type="submit"]');form.dataset.saving='true';button.disabled=true;
+      feedback.textContent='Saving…';
+      try{
+        let saved=false;
+        try{
+          const {data,error}=await service.client.rpc('moderate_claudrinth_review',{p_review_id:review.id,p_hide:hiding,p_reason:reason});
+          if(error)throw error;
+          if(data!==true)throw new Error('The server did not confirm the review moderation action.');
+          saved=true;
+        }catch(err){feedback.textContent='Could not change review: '+displayError(err,{customReviews:true});}
+        if(saved){
+          const editor=root.querySelector('[data-custom-review-form]');
+          if(editor.dataset.reviewId===review.id)text(editor,'[data-custom-review-status]',hiding?'This review is now hidden. Saving edits keeps it hidden.':'This review is now published.');
+          await refreshReviewViews(row,root,root.querySelector('[data-review-manager-status]'),hiding?'Review hidden from the public page.':'Review restored to the public page.');
+        }
+      }finally{form.dataset.saving='false';button.disabled=false;}
+    });
+    area.append(card);
+  }
+}
+
+async function loadStats(row,root,{throwOnError=false}={}){
   const line=root.querySelector('[data-admin-counts]');
   if(row.status!=='published'){
     line.textContent='Hidden listing. Restore the mod to change its public download count.';
     root.dataset.currentDownloads='';return;
   }
   const {data,error}=await service.client.rpc('get_claudrinth_project_stats',{p_project_id:row.id});
-  if(error||!data){line.textContent='Could not load counts: '+displayError(error);root.dataset.currentDownloads='';return;}
+  if(error||!data){const problem=error||new Error('No public counts were returned.');line.textContent='Could not load counts: '+displayError(problem);root.dataset.currentDownloads='';if(throwOnError)throw problem;return;}
   root.dataset.currentDownloads=String(Number(data.downloads||0));
-  line.textContent=`${statText(data.downloads,'download clicks')} (includes ${statText(data.download_adjustment,'logged correction')}), ${statText(data.review_count,'reviews')}, ${data.average_rating===null?'not yet rated':Number(data.average_rating).toFixed(1)+' / 5 stars'}.`;
+  const custom=Number(data.admin_review_count||0);
+  const community=Number(data.community_review_count??data.review_count??0);
+  line.textContent=`${statText(data.downloads,'download clicks')} (includes ${statText(data.download_adjustment,'logged correction')}), ${statText(data.review_count,'reviews')}${custom?' ('+custom.toLocaleString()+' admin-created)':''}. Community rating: ${data.average_rating==null?'not yet rated':Number(data.average_rating).toFixed(1)+' / 5'} from ${community.toLocaleString()} account ${community===1?'review':'reviews'}.`;
   const target=root.querySelector('[name="targetDownloads"]');
   if(target && !root.dataset.isEditingCount)target.value=String(Number(data.downloads||0));
 }
@@ -71,7 +191,7 @@ function actionForm({title,explain,action,valueLabel,valueName,valuePlaceholder,
 function modCard(initial){
   let row=initial;
   const root=document.createElement('article');root.className='panel managed-project admin-mod-card';
-  root.innerHTML=`<h2>${e(row.name)}</h2><p class="muted" data-project-summary>${e(row.status)} · ${e(row.slug||row.id)} · ${e(row.author)}</p><p data-project-desc>${e(row.summary)}</p><p data-admin-badge>Creator disclosed Made with AI: <strong>${row.made_with_ai?'Yes':'No'}</strong>. Virus checked: <strong>${row.security_checked_at?'Yes ('+e(new Date(row.security_checked_at).toLocaleDateString())+')':'No'}</strong>.</p><p><a href="${e(projectHref({id:'community-'+row.id,slug:row.slug}))}" target="_blank" rel="noopener noreferrer">Open public project</a></p><p class="small muted" data-admin-counts>Loading public counts…</p><div class="admin-action-list" data-moderation-actions></div><details class="admin-review-wrap"><summary>Moderate reviews</summary><div data-admin-reviews></div></details>`;
+  root.innerHTML=`<h2>${e(row.name)}</h2><p class="muted" data-project-summary>${e(row.status)} · ${e(row.slug||row.id)} · ${e(row.author)}</p><p data-project-desc>${e(row.summary)}</p><p data-admin-badge>Creator disclosed Made with AI: <strong>${row.made_with_ai?'Yes':'No'}</strong>. Virus checked: <strong>${row.security_checked_at?'Yes ('+e(new Date(row.security_checked_at).toLocaleDateString())+')':'No'}</strong>.</p><p><a href="${e(projectHref({id:'community-'+row.id,slug:row.slug}))}" target="_blank" rel="noopener noreferrer">Open public project</a></p><p class="small muted" data-admin-counts>Loading public counts…</p><div class="admin-action-list" data-moderation-actions></div><details class="admin-review-wrap"><summary>Manage reviews</summary><div data-custom-review-editor></div><div class="admin-review-list-heading"><h3>Existing reviews</h3><button type="button" class="btn secondary" data-refresh-reviews>Refresh reviews</button></div><p class="small" role="status" aria-live="polite" data-review-manager-status></p><p class="small muted" role="status" data-review-list-status>Open this section to load reviews.</p><div data-admin-reviews></div></details>`;
   loadStats(row,root).catch(err=>text(root,'[data-admin-counts]',displayError(err)));
   mountCreatorEditor(root,row,service,updated=>{
     row=updated;
@@ -141,7 +261,15 @@ function modCard(initial){
   reviewLink.textContent='Write your own labelled moderator review';
   reviewLink.title='Moderator reviews are identified and not impersonated user reviews.';
   actions.append(reviewLink);
-  root.querySelector('.admin-review-wrap').addEventListener('toggle',event=>{if(event.target.open)showReviews(row,root);});
+  mountCustomReviewEditor(()=>row,root);
+  root.querySelector('.admin-review-wrap').addEventListener('toggle',event=>{
+    if(event.target.open)showReviews(row,root).catch(()=>{}); // The list shows its own error.
+  });
+  root.querySelector('[data-refresh-reviews]').addEventListener('click',async event=>{
+    const button=event.currentTarget;button.disabled=true;
+    try{await refreshReviewViews(row,root,root.querySelector('[data-review-manager-status]'),'Review information refreshed.',{saved:false});}
+    finally{button.disabled=false;}
+  });
   return root;
 }
 

@@ -26,3 +26,25 @@
 .admin-action-panel textarea,.admin-action-panel input{box-sizing:border-box;width:100%;max-width:600px;font:inherit;padding:10px 12px;border-radius:9px}
 .admin-action-bottom{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .admin-action-bottom [role=status]{overflow-wrap:anywhere;max-width:580px;color:var(--muted)}
+
+/* Review creation is persistent while the separate review list refreshes. */
+.admin-custom-review-form{display:grid;gap:16px;margin:14px 0 26px;max-width:760px}
+.admin-custom-review-form h3,.admin-review-list-heading h3{font-size:1.1rem;line-height:1.4;margin:0}
+.admin-custom-review-form>p{margin:0;line-height:1.6}
+.admin-review-fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(140px,1fr);gap:16px}
+.admin-custom-review-form label,.admin-review-moderation label{display:grid;gap:7px;font-size:.875rem;font-weight:650;min-width:0}
+.admin-custom-review-form input,.admin-custom-review-form select,.admin-custom-review-form textarea,.admin-review-moderation textarea{width:100%;max-width:100%;min-width:0;padding:11px 12px;border-radius:9px;font:inherit;font-size:1rem}
+.admin-custom-review-form textarea,.admin-review-moderation textarea{resize:vertical}
+.admin-custom-review-form [role=status],.admin-review-moderation [role=status],[data-review-manager-status]{overflow-wrap:anywhere;line-height:1.6}
+.admin-review-list-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-top:18px;border-top:1px solid var(--border)}
+.admin-review-heading{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;overflow-wrap:anywhere}
+.admin-review-origin{font-size:.8125rem;color:var(--accent);font-weight:650}
+.admin-review-rating{display:inline-flex;align-items:center;gap:5px;font-size:.875rem}
+.admin-review-rating .icon{width:16px;height:16px;flex:none}
+.admin-review-controls{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.admin-review-moderation{flex:1;min-width:min(100%,200px)}
+.admin-review-moderation>summary{font-size:.875rem;cursor:pointer;padding:9px 0;font-weight:650}
+.admin-review-moderation form{display:grid;gap:12px;margin:10px 0 0;max-width:600px}
+.admin-review-moderation form>.btn{justify-self:start}
+.admin-custom-review-form [hidden]{display:none}
+@media(max-width:650px){.admin-review-fields{grid-template-columns:1fr}.admin-review-list-heading .btn{font-size:.875rem}.admin-custom-review-form .admin-action-bottom>.btn{flex:1}.admin-review-controls{flex-direction:column}.admin-review-moderation{width:100%}}

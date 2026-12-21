@@ -1,16 +1,18 @@
-/* Quiet, unboxed project metadata: icon + text rather than pill cards. */
-.activity-summary{display:inline-flex;align-items:center;flex-wrap:wrap;gap:9px 20px;margin:0;font-size:13px;line-height:1.45;font-weight:550;color:var(--muted)}
-.activity-summary .activity-item{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;background:none;border:0;padding:0;border-radius:0}
-.activity-summary .icon{flex:none;width:16px;height:16px;opacity:.86}
-.activity-summary small{font-size:11px;color:var(--muted);font-weight:400}
-.project-trust-row{display:flex;align-items:center;flex-wrap:wrap;gap:9px 19px;margin:9px 0 13px}
-.project-annotations{display:inline-flex;align-items:center;gap:10px 17px;flex-wrap:wrap}
-.project-annotations .project-disclosure{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:1.4;font-weight:650;border:0;background:none;padding:0;border-radius:0}
-.project-annotations .project-disclosure .icon{width:15px;height:15px;flex:none}
-.project-annotations .ai-badge{color:var(--muted)}
-.project-annotations .check-badge{color:var(--accent, #4dba7b)}
-html[data-theme=light] .project-annotations .check-badge{color:#237648}
-.project-annotations .template-badge{font-size:12px}
+/* v5.2: creator, statistics and disclosures share one wrapping metadata row.
+   Each icon/text entry is a direct child, so it can wrap independently. */
+.project-meta-row{display:flex;align-items:center;flex-wrap:wrap;gap:9px 18px;margin:12px 0 0;color:var(--muted);font-size:.875rem;line-height:1.6;font-weight:550;min-width:0}
+.project-meta-row .project-meta-item{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:inherit;text-decoration:none;white-space:normal}
+.project-meta-item>span{min-width:0;overflow-wrap:anywhere}
+.project-meta-row .icon{display:inline-block;flex:0 0 16px;width:16px;height:16px;opacity:1}
+.project-meta-row .security-disclosure{color:var(--accent)}
+.project-meta-row .project-rating:hover{color:var(--text)}
+.project-meta-row .project-rating:hover [data-rating-count]{text-decoration:underline;text-underline-offset:4px}
+.project-meta-row .project-rating:focus-visible{outline:2px solid var(--accent);outline-offset:5px}
+.project-meta-row .count-adjustment{display:inline-flex;align-items:center;color:var(--muted)}
+.project-meta-row .count-adjustment .icon{width:13px;height:13px;flex-basis:13px}
+.project-meta-row [hidden]{display:none}
+.project-meta-secondary{margin-top:12px;gap:10px 14px;line-height:1.6}
+.project-meta-secondary .tag-list{gap:6px}
 .reviews-panel{padding:26px}.reviews-heading p{color:var(--muted);line-height:1.6}
 .reviews-list{display:grid;gap:12px;margin:22px 0}
 .review-card{border:1px solid var(--border);border-radius:12px;padding:17px;background:var(--surface-2)}
@@ -18,9 +20,22 @@ html[data-theme=light] .project-annotations .check-badge{color:#237648}
 .review-card p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;margin:10px 0}
 .review-stars{color:#e7ad3d;font-size:18px;letter-spacing:2px}
 .review-card .moderation-badge{font-size:11px;background:var(--surface);border:1px solid var(--border)}
+.review-card .review-source{display:inline-flex;align-items:center;gap:5px;font-size:.875rem;line-height:1.5;font-weight:650;color:var(--muted)}
+.review-card .review-source .icon{width:15px;height:15px;flex:none}
 .reviews-panel form{border-top:1px solid var(--border);padding-top:22px;display:grid;gap:14px}
 .reviews-panel form[hidden]{display:none}
 .reviews-panel form label{display:grid;gap:8px;font-weight:650}
 .reviews-panel form select,.reviews-panel form textarea{padding:11px 12px;width:100%;max-width:100%;font-size:16px}
 .reviews-panel form button{justify-self:start}
-@media(max-width:650px){.reviews-panel{padding:18px}.activity-summary{gap:8px 15px}.project-trust-row{gap:8px 14px}}
+@media(max-width:650px){.reviews-panel{padding:18px}.project-meta-row{gap:9px 16px}}
+@media(max-width:520px){
+  .header-nav{max-width:100%;overflow-x:auto;scrollbar-width:thin}
+  .header-nav>.nav-button{flex:0 0 auto}
+  .project-hero{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+  .project-hero>.project-icon{width:64px;height:64px}
+  .project-hero>.project-info{width:100%;min-width:0}
+  .project-hero>.project-actions{width:100%;margin-left:0}
+  .project-meta-row{margin-top:12px;gap:10px 16px}
+  .project-main>.tabs{display:flex;flex-wrap:wrap;width:100%;gap:4px}
+  .project-main>.tabs>.tab{flex:1 0 auto;white-space:nowrap;min-width:max-content}
+}

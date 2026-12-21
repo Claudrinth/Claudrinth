@@ -3,7 +3,7 @@ import {loadCommunityProjects, loadCommunityProject, loadCommunityProjectBySlug}
 import {readRoute, projectHref, categoryHash, siteURL} from './routes.js?v=5.0.0';
 import {mountBrowse, CATEGORIES} from './browse.js?v=5.0.0';
 import {getPreference, setPreference} from './privacy.js?v=5.0.0';
-import {activitySummary,reviewsPanel,mountReviews,refreshProjectStats,countDownloadClick} from './activity.js?v=5.1.0';
+import {activitySummary,reviewsPanel,mountReviews,refreshProjectStats,countDownloadClick} from './activity.js?v=5.3.0';
 
 const icons = {
   download: '<path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/>',
@@ -21,7 +21,9 @@ const icons = {
   monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/>',
   user: '<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',
-  code: '<path d="m8 5-7 7 7 7m8-14 7 7-7 7m-3-17-2 20"/>'
+  code: '<path d="m8 5-7 7 7 7m8-14 7 7-7 7m-3-17-2 20"/>',
+  sparkles: '<path d="m12 3 2.6 6.4L21 12l-6.4 2.6L12 21l-2.6-6.4L3 12l6.4-2.6L12 3ZM20 2v4m-2-2h4M4 18v4m-2-2h4"/>',
+  shield: '<path d="M12 3 3.5 6.5V12c0 5 8.5 9 8.5 9s8.5-4 8.5-9V6.5L12 3Z"/><path d="m8 12 2.5 2.5L16 9"/>'
 };
 const icon = name => `<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] ?? icons.box}</svg>`;
 const tabs = ['description','gallery','changelog','versions','reviews'];
@@ -199,8 +201,13 @@ function renderProject(project) {
     <section class="project-hero" aria-labelledby="project-name">
       <img class="project-icon" src="${e(projectIcon(project))}" alt="" width="88" height="88">
       <div class="project-heading project-info"><div class="project-title"><h1 id="project-name">${e(project.name)}</h1></div><p class="project-summary">${e(project.summary)}</p>
-        ${(project.id.startsWith('community-') || project.madeWithAI || project.securityCheckedAt || latest.demo) ? `<div class="project-trust-row">${activitySummary(project)}<div class="project-annotations">${project.madeWithAI ? `<span class="project-disclosure ai-badge" title="Made with AI: disclosed by the creator">${icon('code')}Made with AI</span>` : ''}${project.securityCheckedAt ? `<span class="project-disclosure check-badge" title="Manual security check recorded ${e(project.securityCheckedAt.slice(0,10))}; not a safety guarantee">${icon('check')}Virus checked</span>` : ''}${latest.demo ? '<span class="badge template-badge">Template</span>' : ''}</div></div>` : ''}
-        <div class="meta-row"><span>${icon('user')}${e(project.author)}</span><span>${icon('box')}${project.versions.length} ${project.versions.length === 1 ? 'version' : 'versions'}</span><div class="tag-list">${pills(project.tags)}</div></div>
+        <div class="project-meta-row" data-activity-for="${e(project.id)}" aria-label="Creator, activity and project disclosures">
+          <span class="project-meta-item project-author">${icon('user')}<span>${e(project.author)}</span></span>
+          ${activitySummary(project)}
+          ${project.madeWithAI ? `<span class="project-meta-item project-disclosure ai-disclosure" title="Made with AI: disclosed by the creator">${icon('sparkles')}<span>Made with AI</span></span>` : ''}
+          ${project.securityCheckedAt ? `<span class="project-meta-item project-disclosure security-disclosure" title="Manual security check recorded ${e(project.securityCheckedAt.slice(0,10))}; not a safety guarantee">${icon('shield')}<span>Virus checked</span></span>` : ''}
+        </div>
+        <div class="meta-row project-meta-secondary"><span>${icon('box')}${project.versions.length} ${project.versions.length === 1 ? 'version' : 'versions'}</span><div class="tag-list">${pills(project.tags)}</div>${latest.demo ? '<span class="badge template-badge">Template</span>' : ''}</div>
       </div>
       <div class="project-actions"><button type="button" class="btn primary" data-download="${e(latest.id)}">${icon('download')}${latest.demo ? 'Download demo' : 'Download'}</button><button type="button" id="save-project" class="btn icon-btn" aria-label="${isSaved ? 'Unsave' : 'Save'} project on this device" aria-pressed="${isSaved}">${icon(isSaved ? 'check' : 'bookmark')}</button><button type="button" class="btn icon-btn" data-action="share" aria-label="Share this project">${icon('share')}</button></div>
     </section>
