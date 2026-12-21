@@ -3,7 +3,7 @@ import {loadCommunityProjects, loadCommunityProject, loadCommunityProjectBySlug}
 import {readRoute, projectHref, categoryHash, siteURL} from './routes.js?v=5.0.0';
 import {mountBrowse, CATEGORIES} from './browse.js?v=5.0.0';
 import {getPreference, setPreference} from './privacy.js?v=5.0.0';
-import {activitySummary,reviewsPanel,mountReviews,refreshProjectStats,countDownloadClick} from './activity.js?v=5.0.0';
+import {activitySummary,reviewsPanel,mountReviews,refreshProjectStats,countDownloadClick} from './activity.js?v=5.1.0';
 
 const icons = {
   download: '<path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/>',
@@ -198,8 +198,9 @@ function renderProject(project) {
     <div class="breadcrumbs"><button type="button" data-action="discover">Discover mods</button><span aria-hidden="true">/</span><span>${e(project.name)}</span></div>
     <section class="project-hero" aria-labelledby="project-name">
       <img class="project-icon" src="${e(projectIcon(project))}" alt="" width="88" height="88">
-      <div class="project-heading project-info"><div class="project-title"><h1 id="project-name">${e(project.name)}</h1>${project.madeWithAI ? '<span class="badge ai-badge" title="Declared by the creator">Made with AI</span>' : ''}${project.securityCheckedAt ? `<span class="badge check-badge" title="Manual security check recorded ${e(project.securityCheckedAt.slice(0,10))}; this does not guarantee safety">Virus checked</span>` : ''}${latest.demo ? '<span class="badge template-badge">Template</span>' : ''}</div><p class="project-summary">${e(project.summary)}</p>
-        ${activitySummary(project)}<div class="meta-row"><span>${icon('user')}${e(project.author)}</span><span>${icon('box')}${project.versions.length} ${project.versions.length === 1 ? 'version' : 'versions'}</span><div class="tag-list">${pills(project.tags)}</div></div>
+      <div class="project-heading project-info"><div class="project-title"><h1 id="project-name">${e(project.name)}</h1></div><p class="project-summary">${e(project.summary)}</p>
+        ${(project.id.startsWith('community-') || project.madeWithAI || project.securityCheckedAt || latest.demo) ? `<div class="project-trust-row">${activitySummary(project)}<div class="project-annotations">${project.madeWithAI ? `<span class="project-disclosure ai-badge" title="Made with AI: disclosed by the creator">${icon('code')}Made with AI</span>` : ''}${project.securityCheckedAt ? `<span class="project-disclosure check-badge" title="Manual security check recorded ${e(project.securityCheckedAt.slice(0,10))}; not a safety guarantee">${icon('check')}Virus checked</span>` : ''}${latest.demo ? '<span class="badge template-badge">Template</span>' : ''}</div></div>` : ''}
+        <div class="meta-row"><span>${icon('user')}${e(project.author)}</span><span>${icon('box')}${project.versions.length} ${project.versions.length === 1 ? 'version' : 'versions'}</span><div class="tag-list">${pills(project.tags)}</div></div>
       </div>
       <div class="project-actions"><button type="button" class="btn primary" data-download="${e(latest.id)}">${icon('download')}${latest.demo ? 'Download demo' : 'Download'}</button><button type="button" id="save-project" class="btn icon-btn" aria-label="${isSaved ? 'Unsave' : 'Save'} project on this device" aria-pressed="${isSaved}">${icon(isSaved ? 'check' : 'bookmark')}</button><button type="button" class="btn icon-btn" data-action="share" aria-label="Share this project">${icon('share')}</button></div>
     </section>

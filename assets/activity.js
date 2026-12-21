@@ -7,7 +7,7 @@ let backendCache;
 const backend = () => backendCache ||= getBackend();
 const feedback = error => String(error?.message || error || 'Please try again.');
 const plural = (count,word) => `${count} ${word}${count===1?'':'s'}`;
-const stars = num => num == null ? 'Not yet rated' : `${Number(num).toFixed(1)} / 5 ★`;
+const stars = num => num == null ? 'Not yet rated' : `${Number(num).toFixed(1)} / 5`;
 
 async function stats(project,element) {
   const id=localId(project);
@@ -26,7 +26,11 @@ async function stats(project,element) {
 
 export function activitySummary(project) {
   if(!UUID.test(localId(project)||'')) return '';
-  return `<div class="activity-summary" data-activity-for="${e(project.id)}"><span data-download-count>Download clicks: loading…</span><span data-rating-count>Reviews: loading…</span><small data-adjustment-note hidden>Includes a logged admin count correction.</small></div>`;
+  return `<div class="activity-summary" data-activity-for="${e(project.id)}" aria-label="Project activity">
+    <span class="activity-item" title="Website download clicks, including guests; not verified completed transfers"><svg class="icon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></svg><span data-download-count>Downloads: loading…</span></span>
+    <span class="activity-item" title="Average community rating and published review count"><svg class="icon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2.5 3 6.2 6.9 1-5 4.9 1.2 6.9-6.1-3.3-6.1 3.3 1.2-6.9-5-4.9 6.9-1z"/></svg><span data-rating-count>Reviews: loading…</span></span>
+    <small data-adjustment-note hidden title="The displayed click count includes a logged moderation correction">Adjusted count</small>
+  </div>`;
 }
 
 export function refreshProjectStats(project,root=document) {
