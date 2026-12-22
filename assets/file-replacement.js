@@ -5,7 +5,21 @@ const UPGRADE_HELP='File replacement needs a one-time site upgrade. The site own
 const ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const validPath=value=>typeof value==='string'&&value.length>0&&!/[\\\u0000-\u001f\u007f]/.test(value)&&value.split('/').every(part=>part&&part!=='.'&&part!=='..');
 
+const LOCAL_FILE_HELP='The selected file could not be read from your device. Save or extract the JAR/ZIP into a normal local folder, wait for any download or sync to finish, then choose the file again. Your current mod file and virus-check badge are unchanged.';
+
+export class ReplacementFileReadError extends Error {
+  constructor(cause) {
+    super(LOCAL_FILE_HELP);
+    this.name='ReplacementFileReadError';
+    this.code='CLAUDRINTH_LOCAL_FILE_READ';
+    this.cause=cause;
+  }
+}
+
 export function replacementErrorMessage(error) {
+  // Only an error created at our local read boundary gets local-file guidance.
+  // A Storage HTTP 404, missing bucket or missing object is a service error.
+  if(error instanceof ReplacementFileReadError)return LOCAL_FILE_HELP;
   const message=String(error?.message||error||'Something went wrong. Please try again.');
   if(error?.code==='PGRST202'||error?.code==='42883'||/Could not find the function|function .* does not exist/i.test(message))return UPGRADE_HELP;
   if(/JWT|token.*expired|not authenticated|sign in|session expired/i.test(message))return 'Your session expired. Sign in again, then use the unfinished replacement controls to continue.';
@@ -14,14 +28,32 @@ export function replacementErrorMessage(error) {
   return message;
 }
 
-export async function validateReplacementFile(file) {
+export async function prepareReplacementFile(file) {
   if(!file||typeof file.name!=='string'||!file.name.trim()||file.name.length>180||/[/\\\u0000-\u001f\u007f]/.test(file.name)||file.name.includes('..'))throw new Error('Choose a mod file with a simple filename of up to 180 characters, without folders, control characters or two consecutive dots.');
-  const extension=file.name.split('.').pop().toLowerCase();
+  const name=file.name;
+  const size=file.size;
+  const extension=name.split('.').pop().toLowerCase();
   if(!['jar','zip'].includes(extension))throw new Error('Choose a .jar or .zip file.');
-  if(!Number.isSafeInteger(file.size)||file.size<=0||file.size>MAX_MOD_BYTES)throw new Error('Mod files must be larger than zero bytes and no larger than 25 MiB.');
-  const header=new Uint8Array(await file.slice(0,4).arrayBuffer());
+  if(!Number.isSafeInteger(size)||size<=0||size>MAX_MOD_BYTES)throw new Error('Mod files must be larger than zero bytes and no larger than 25 MiB.');
+  let buffer;
+  try {
+    // Read the selected disk file once, before allocating any server upload.
+    // File.slice() does not detach its bytes from the original file on disk.
+    buffer=await file.arrayBuffer();
+    if(Object.prototype.toString.call(buffer)!=='[object ArrayBuffer]'||buffer.byteLength!==size)throw new Error('The selected file changed or could not be read completely.');
+  }catch(cause){throw new ReplacementFileReadError(cause);}
+  const header=new Uint8Array(buffer,0,Math.min(4,buffer.byteLength));
   if(header.length!==4||header[0]!==80||header[1]!==75||!((header[2]===3&&header[3]===4)||(header[2]===5&&header[3]===6)))throw new Error('This file does not look like a JAR or ZIP archive. Choose the original compiled mod or ZIP package.');
-  return extension==='jar'?'application/java-archive':'application/zip';
+  const mime=extension==='jar'?'application/java-archive':'application/zip';
+  // This Blob owns the validated snapshot. Later network steps never reread
+  // a moved, rebuilt, cloud-only or temporary source path.
+  const body=new Blob([buffer],{type:mime});
+  return {name,size,mime,body};
+}
+
+// Retain the existing validation export for callers that only need the MIME.
+export async function validateReplacementFile(file) {
+  return (await prepareReplacementFile(file)).mime;
 }
 
 // Each instance belongs to one project. The server remains the authority for
@@ -205,43 +237,58 @@ export function mountFileReplacement(container,row,backend,afterSave=()=>{},onBu
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     if(busy||externalBusy||setupUnavailable||!form.reportValidity())return;
+    const file=fileInput.files?.[0];
+    const version=versionInput.value.trim();
     let intent=null;
     let finishAttempted=false;
+    let reservationAttempted=false;
+    let stage='file';
     setBusy(true);
-    showStatus('Checking the selected file and release version…');
+    showStatus('Reading the selected file and checking its release version…');
     try {
-      const file=fileInput.files?.[0];
-      const mime=await validateReplacementFile(file);
-      const version=versionInput.value.trim();
       if(!version||version.length>40||/[\u0000-\u001f\u007f]/.test(version))throw new Error('Enter a release version containing 1–40 characters.');
+      const prepared=await prepareReplacementFile(file);
+      stage='session';
       await requireSession();
+      stage='reserve';
       showStatus('Preparing a separate upload for the replacement…');
+      reservationAttempted=true;
       const result=await backend.client.rpc('begin_claudrinth_file_replacement',{
         p_project_id:currentRow.id,
-        p_file:{file_name:file.name,file_size:file.size,file_mime:mime,version,expected_file_path:currentRow.file_path}
+        p_file:{file_name:prepared.name,file_size:prepared.size,file_mime:prepared.mime,version,expected_file_path:currentRow.file_path}
       });
       if(result.error)throw result.error;
       intent=checkIntent(result.data);
       if(intent.file_path===currentRow.file_path)throw new Error('The service did not allocate a separate replacement path. Your current file has not been uploaded over.');
       pending.set(intent.id,intent);
       renderPending();
-      showStatus(`Uploading ${file.name} (${readableBytes(file.size)})…`);
-      const body=file.slice(0,file.size,mime);
-      const upload=await backend.client.storage.from(MOD_BUCKET).upload(intent.file_path,body,{contentType:mime,upsert:false,cacheControl:'3600'});
+      stage='upload';
+      showStatus(`Uploading ${prepared.name} (${readableBytes(prepared.size)})…`);
+      const upload=await backend.client.storage.from(MOD_BUCKET).upload(intent.file_path,prepared.body,{contentType:prepared.mime,upsert:false,cacheControl:'3600'});
       if(upload.error)throw upload.error;
+      stage='publish';
       showStatus('Upload complete. Waiting for the server to switch the download and clear the old check badge…');
       finishAttempted=true;
       await publishIntent(intent);
     }catch(error){
       const message=replacementErrorMessage(error);
       if(message===UPGRADE_HELP)setupUnavailable=true;
+      if(error instanceof ReplacementFileReadError){
+        fileInput.value='';
+        section.querySelector('[data-replacement-file-summary]').textContent='';
+      }
+      const contexts={session:'Account check failed:',reserve:'Preparing the replacement failed:',upload:'Uploading the replacement failed:',publish:'Confirming the replacement failed:'};
+      const contextual=contexts[stage]?`${contexts[stage]} ${message}`:message;
       if(intent&&finishAttempted) {
         uncertain.set(intent.id,intent);
-        showStatus(`${message} The last server response was not confirmed. The upload has been kept. Use Finish replacement below to check safely; do not upload it again yet.`,'error');
-      }else if(intent)showStatus(`${message} The unfinished replacement was kept for recovery. Your existing download was not replaced by this upload. You can finish it if the file reached the server, or discard it and choose the file again.`,'error');
-      else showStatus(message,'error');
+        showStatus(`${contextual} The last server response was not confirmed. The upload has been kept. Use Finish replacement below to check safely; do not upload it again yet.`,'error');
+      }else if(intent)showStatus(`${contextual} The unfinished replacement was kept for recovery. Your existing download was not replaced by this upload. You can finish it if the file reached the server, or discard it and choose the file again.`,'error');
+      else showStatus(contextual,'error');
     }finally{
-      await refreshPending();
+      // A local read failure has no server-side upload to recover. A lost
+      // reservation response can still have created one, so refresh after any
+      // attempted reservation even when no intent response reached this page.
+      if(reservationAttempted||intent)await refreshPending();
       setBusy(false);
     }
   });

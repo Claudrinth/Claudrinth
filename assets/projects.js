@@ -1,7 +1,7 @@
 import {escapeHTML as e, loadContent, notify} from './shared.js?v=5.0.0';
 import {getBackend, communityProject} from './backend.js?v=5.4.0';
 import {projectHref, siteURL} from './routes.js?v=5.0.0';
-import {mountCreatorEditor} from './creator-edit.js?v=5.4.0';
+import {mountCreatorEditor} from './creator-edit.js?v=5.4.1';
 
 const $ = selector => document.querySelector(selector);
 const SLUG = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;

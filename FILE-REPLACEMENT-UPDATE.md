@@ -1,8 +1,12 @@
-# Claudrinth file replacement — v5.4.0
+# Claudrinth file replacement — v5.4.1
 
 Mod owners can now replace their uploaded JAR or ZIP from **My mods → Replace mod file**. Administrators can use the same section for any project in **Moderation**.
 
 The new file keeps the existing mod page, short address, owner, reviews and download count. Once the replacement successfully becomes the active download, the database clears the previous **Virus checked** badge and its scan evidence. An administrator must check the new file before applying that badge again.
+
+## Existing v5.4 installations
+
+If migration 007 was already installed, this v5.4.1 upload fix needs only the website files. Skip to step 2; there is no new SQL migration. See JAR-UPLOAD-FIX.md for the selected-file error and recovery.
 
 ## 1. Run the database update
 
@@ -25,7 +29,7 @@ Run:
 ```bat
 xcopy ".\*" "%USERPROFILE%\Downloads\Claudrinth\" /E /I /Y
 cd /d "%USERPROFILE%\Downloads\Claudrinth"
-findstr /C:"5.4.0-file-replacement" admin.html
+findstr /C:"5.4.1-file-upload-fix" admin.html
 git status
 ```
 
@@ -39,7 +43,7 @@ git commit -m "Add mod file replacement and reset virus checks"
 git push
 ```
 
-Wait for the GitHub Pages deployment to finish in your repository's **Actions** tab. Open [My mods](https://claudrinth.github.io/Claudrinth/projects.html?ui=5.4.0) or [Moderation](https://claudrinth.github.io/Claudrinth/admin.html?ui=5.4.0), and press **Ctrl+F5** to refresh an already-open page.
+Wait for the GitHub Pages deployment to finish in your repository's **Actions** tab. Open [My mods](https://claudrinth.github.io/Claudrinth/projects.html?ui=5.4.1) or [Moderation](https://claudrinth.github.io/Claudrinth/admin.html?ui=5.4.1), and press **Ctrl+F5** to refresh an already-open page.
 
 The patch excludes `backend.json`, your project content, downloads and uploaded media. Your existing service configuration and administrator allowlist remain in use.
 

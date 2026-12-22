@@ -1,6 +1,6 @@
 import {getBackend,modFileURL,readableBytes} from './backend.js?v=5.4.0';
 import {escapeHTML as e} from './shared.js?v=5.0.0';
-import {mountCreatorEditor} from './creator-edit.js?v=5.4.0';
+import {mountCreatorEditor} from './creator-edit.js?v=5.4.1';
 import {projectHref} from './routes.js?v=5.0.0';
 
 const $ = selector => document.querySelector(selector);

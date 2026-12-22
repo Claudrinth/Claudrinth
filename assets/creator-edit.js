@@ -1,5 +1,5 @@
 import {escapeHTML as e} from './shared.js?v=5.0.0';
-import {mountFileReplacement} from './file-replacement.js?v=5.4.0';
+import {mountFileReplacement} from './file-replacement.js?v=5.4.1';
 
 const fields = [
   ['name','Mod name',80,'text'],['summary','Short description',280,'textarea'],['description','Full description',10000,'textarea'],

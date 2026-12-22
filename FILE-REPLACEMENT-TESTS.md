@@ -1,6 +1,18 @@
-# File replacement verification — v5.4.0
+# File replacement verification — v5.4.1
 
-## Database
+## v5.4.1 selected-file regression
+
+All 22 focused Node checks passed in `qa/test-replacement-file-read.mjs`. They cover one source read, no disk-backed source slicing, exact snapshot bytes and MIME, original filename preservation, source mutation/removal after preparation, initial read errors, byte-length mismatch, size and header validation, and distinguishing local file errors from Storage errors.
+
+The real browser preview exercised a controlled NotFoundError at the production file-read boundary. The new recovery text appeared, the chosen file was cleared, the entered version remained 2.1.1, and reservation/upload/publish counters stayed at zero. The original file and check stayed unchanged.
+
+Next, a 385-byte text-only JAR fixture was selected through the browser's actual file chooser. The production uploader read it from disk and passed the independent snapshot to a mock Storage service that consumed all bytes. Exactly one reservation, upload and publication completed. The current filename/version updated and the old check badge cleared. The same project statistics and reviews remained.
+
+The preview service passed 12 additional fixture checks. Syntax, local asset validation, and the full 5.4.1 module cache chain passed. All SQL files are byte-identical to the v5.4 version tested below; no new migration is required.
+
+These checks do not reproduce the user's Windows filesystem, prove why their source file became unavailable, or upload to live Supabase. A file that cannot be read initially must still be selected again from an available local copy.
+
+## Database (unchanged from v5.4.0)
 
 The real base SQL plus migrations 005, 006 and 007 ran in an isolated PostgreSQL/PGlite database. All 35 checks passed. Coverage includes owner, administrator, other-member and anonymous permissions; current permission changes; pending-object Storage policies; file size and MIME metadata; incomplete uploads; 24-hour expiry; five pending-intent quota; safe cleanup; hidden listings; stale competing replacements; manual check binding; idempotent retries after fresh checks and later releases; and preserving URLs, reviews and recorded downloads.
 
