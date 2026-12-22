@@ -68,9 +68,12 @@ export async function countDownloadClick(project) {
 
 export function reviewsPanel(project) {
   if(!UUID.test(localId(project)||'')) return '<section class="panel"><h2>Reviews</h2><p>Community reviews are available for uploaded mods.</p></section>';
+  const adminURL=new URL('../admin.html',import.meta.url);
+  adminURL.hash='new-review-'+localId(project);
   return `<section class="panel reviews-panel" data-reviews-for="${e(project.id)}"><div class="reviews-heading"><h2>Reviews</h2><p>Community ratings come from account reviews. Admin-created reviews are labelled.</p></div>
     <p class="small muted" data-reviews-status role="status">Loading reviews…</p><div data-reviews-list class="reviews-list"></div>
-    <form data-review-form hidden><h3>Rate this mod</h3><label>Rating <select name="rating" required><option value="5">★★★★★ · 5 stars</option><option value="4">★★★★☆ · 4 stars</option><option value="3">★★★☆☆ · 3 stars</option><option value="2">★★☆☆☆ · 2 stars</option><option value="1">★☆☆☆☆ · 1 star</option></select></label><label>Your review <textarea name="body" minlength="15" maxlength="2000" rows="4" required placeholder="Share what you liked and what could be better (15–2,000 characters)."></textarea></label><button class="btn primary" type="submit">Publish review</button><p data-review-feedback role="status" class="small"></p></form>
+    <div class="reviews-admin-tools" data-review-admin hidden><a class="btn secondary" href="${e(adminURL.href)}">Add custom reviews</a><p class="small muted">Create separate entries in Moderation, each with its own display name, rating and reason.</p></div>
+    <form data-review-form hidden><h3>Your account review</h3><p class="small muted">You can post one account review per mod.</p><label>Rating <select name="rating" required><option value="5">★★★★★ · 5 stars</option><option value="4">★★★★☆ · 4 stars</option><option value="3">★★★☆☆ · 3 stars</option><option value="2">★★☆☆☆ · 2 stars</option><option value="1">★☆☆☆☆ · 1 star</option></select></label><label>Your review <textarea name="body" minlength="15" maxlength="2000" rows="4" required placeholder="Share what you liked and what could be better (15–2,000 characters)."></textarea></label><button class="btn primary" type="submit">Publish account review</button><p data-review-feedback role="status" class="small"></p></form>
     <p class="small muted" data-review-signin hidden>Sign in with GitHub through <a href="${e(new URL('../add-mod.html',import.meta.url).href)}">Add a Mod</a> to write a review. You can read reviews without an account.</p></section>`;
 }
 
@@ -106,6 +109,8 @@ export async function mountReviews(project) {
   const list=root.querySelector('[data-reviews-list]');
   const form=root.querySelector('[data-review-form]');
   const signin=root.querySelector('[data-review-signin]');
+  const adminTools=root.querySelector('[data-review-admin]');
+  adminTools.hidden=true;
   try {
     const service=await backend();if(!service){status.textContent='Reviews are not connected.';return;}
     const [reviews,auth]=await Promise.all([
@@ -124,7 +129,8 @@ export async function mountReviews(project) {
     form.hidden=!user;signin.hidden=!!user;
     if(user) {
       const mine=rows.find(row=>row.review_source!=='admin' && row.reviewer_id===user.id);
-      if(mine){form.elements.rating.value=String(mine.rating);form.elements.body.value=mine.body;form.querySelector('[type=submit]').textContent='Update your review';}
+      form.querySelector('[type=submit]').textContent=mine?'Update your account review':'Publish account review';
+      if(mine){form.elements.rating.value=String(mine.rating);form.elements.body.value=mine.body;}
       form.onsubmit=async ev=>{
         ev.preventDefault();const button=form.querySelector('[type=submit]');button.disabled=true;
         try {
@@ -134,6 +140,13 @@ export async function mountReviews(project) {
         }catch(error){form.querySelector('[data-review-feedback]').textContent=feedback(error);}
         finally{button.disabled=false;}
       };
+      // This shortcut opens the separate administrator creation form. Account
+      // review writes above retain their existing identity and one-review rule.
+      try {
+        const admin=await service.client.rpc('is_claudrinth_admin');
+        if(root.isConnected && root.dataset.reviewsFor===project.id && !admin.error)
+          adminTools.hidden=admin.data!==true;
+      }catch { /* Review reading and account review entry remain available. */ }
     }
   }catch(error){status.textContent='Reviews are unavailable. '+feedback(error);}
 }

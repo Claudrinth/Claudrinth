@@ -1,72 +1,72 @@
-# Claudrinth custom reviews — v5.3.0
+# Claudrinth custom reviews — v5.3.1
 
-Administrators can create several reviews for a mod using a custom public display name, a 1–5 star rating and review text. The public review shows **Admin-created** beside the chosen name.
+This fixes the admin review workflow. Each project has an **Add custom review** action that opens a dedicated creation form. Enter a display name, a 1–5 star rating and a public review/reason, then select **Publish new review**. After a successful save, the fields clear and the form stays ready for the next separate entry.
 
-Custom reviews count toward the total number of reviews. The community average rating uses account reviews only. An optional moderation note is stored in private administrator history and is not shown on the public review.
+**Manage existing reviews** has its own editor for changing a selected custom review. Editing there does not switch or overwrite the new-review form. The old shortcut to your personal account review has been removed from the admin actions.
 
-## 1. Apply the database update
+Administrators also see **Add custom reviews** on a project's public Reviews tab. That shortcut opens the correct project's creation form in Moderation. The ordinary public form is now explicitly headed **Your account review**.
 
-In your **existing Supabase project**, open **SQL Editor** and run the entire contents of either:
+Custom entries show an **Admin-created** label and count toward the review total. The community average rating still uses account reviews. The optional moderation note is private; **Review / reason** is the public text.
 
-- `Claudrinth-Custom-Reviews.sql`, supplied separately; or
-- `backend/migrations/006_admin_custom_reviews.sql` inside the ZIP.
+## 1. Database update — only if you have not already installed it
 
-These files contain the same migration; run only one of them. The existing community migration **005 must already be installed**. A successful result of **“Success. No rows returned”** is expected.
+If you successfully ran the previous custom-review SQL (migration **006**), skip this step. There is no new database change in v5.3.1.
 
-This migration preserves existing reviews and projects. It can be run again safely and requests a schema-cache refresh. You do not need to rerun the full `schema.sql`, create another Supabase project or change your configuration keys.
+Otherwise, in your existing Supabase project's **SQL Editor**, run the complete contents of `backend/migrations/006_admin_custom_reviews.sql` from this ZIP. It is identical to the previously supplied `Claudrinth-Custom-Reviews.sql` and requires the existing community migration **005**.
 
-## 2. Copy the website update into your Git repository
+**Success. No rows returned** is the expected result. Existing projects and reviews are preserved. Do not rerun the initial schema or change your configuration keys.
 
-Extract `Claudrinth-Custom-Reviews-Update.zip` into:
+## 2. Apply the website files
 
-```text
-C:\Users\PartyFest Business\Downloads\Claudrinth-Custom-Reviews-Update
-```
+Extract this updated ZIP into a folder. Open the extracted folder that directly contains `index.html`, `admin.html` and `assets`.
 
-Check that `index.html`, `admin.html` and `assets` are directly inside the extracted folder. Then open **Command Prompt** and run:
+Click the File Explorer address bar, type `cmd`, then press Enter. This opens Command Prompt in the correct extracted folder even if Windows added `(1)` or `(2)` to its name.
+
+Run:
 
 ```bat
+xcopy ".\*" "%USERPROFILE%\Downloads\Claudrinth\" /E /I /Y
 cd /d "%USERPROFILE%\Downloads\Claudrinth"
-xcopy "%USERPROFILE%\Downloads\Claudrinth-Custom-Reviews-Update\*" "%USERPROFILE%\Downloads\Claudrinth\" /E /I /Y
-findstr /C:"5.3.0-custom-reviews" index.html
+findstr /C:"5.3.1-custom-reviews" admin.html
 git status
 ```
 
-The `findstr` command should print the new build-marker line. `git status` should show changed files. Git commands belong in your existing `Claudrinth` repository, not the extracted update folder.
+The copy command should report copied files, `findstr` should show the new build marker, and Git should list changed files. If it does not, check the extracted folder before continuing.
 
-Commit and publish the copied files:
+Then run:
 
 ```bat
 git add -A
-git commit -m "Add admin custom reviews"
+git commit -m "Separate custom review creation from editing"
 git push
 ```
 
-Wait for the GitHub Pages deployment to finish successfully in the repository's **Actions** tab, then open:
+Wait for GitHub Pages to finish deploying in the repository's **Actions** tab. Then open:
 
-<https://claudrinth.github.io/Claudrinth/admin.html?ui=5.3.0>
+<https://claudrinth.github.io/Claudrinth/admin.html?ui=5.3.1>
 
-If an already-open tab shows the old panel, use **Ctrl+F5** after deployment finishes.
+Press **Ctrl+F5** if an already-open tab shows the old interface.
 
-## 3. Create and manage reviews
+## 3. Add multiple separate reviews
 
-Sign in with your existing administrator account, find the mod and expand **Manage reviews**.
+1. Sign in with your existing administrator account and find the mod in **Moderation**.
+2. Click **Add custom review**.
+3. Enter the **Display name**, **Star rating** and **Review / reason**.
+4. Click **Publish new review** in the form.
+5. Enter the next name, rating and reason in the cleared form and submit again.
 
-1. Enter the **Display name**, **Star rating** and **Review text**.
-2. Add a private **Moderation note** if useful.
-3. Select **Publish custom review**.
-4. Use **Create another review** to start a separate entry.
+Every successful submission creates another review. No extra New/Reset button is required. Use **Manage existing reviews → Edit custom review** only when you want to change a particular saved entry. Hide and Restore remain available there too.
 
-Names allow 1–60 characters; review text allows 15–2,000. Each custom entry can be edited, hidden or restored in the review list. Editing a hidden review keeps it hidden until you restore it. Regular account reviews retain their account identity and existing moderation controls.
+Names allow 1–60 characters and review text allows 15–2,000. Failed saves keep your text. While a save is in progress, the form prevents another submission. The existing account-review identity and limits remain unchanged.
 
 ## Included and preserved
 
-This is an update for the existing community site. It includes the new review interface and database migration, together with the previous clean metadata layout and admin fixes. It does not contain or replace `backend.json`, `content.json`, your download files or uploaded media. Your current Supabase credentials and administrator allowlist remain in use.
+This patch includes the custom-review frontend, the unchanged migration 006 and its database checks, plus the previous clean metadata layout and admin fixes. It does not include your backend configuration, project content, downloads or uploaded media. Your existing Supabase configuration and admin allowlist stay in use.
 
 ## Verification
 
-**28 database checks passed** using the actual schema and migration in isolated PostgreSQL through PGlite. Checks covered administrator permissions, public read restrictions, blocked direct writes, custom creation/editing/hiding/restoring, account-review preservation, validation limits, audit records, repeated migration application, review totals, community averages and unchanged download counting.
+Migration 006 is unchanged from v5.3.0, where all **28 isolated database checks passed**, covering permissions, independent custom entries, edit/hide/restore, validation, audit history, account-review preservation, totals and unchanged download counting.
 
-Browser checks passed in an isolated local preview: creating two custom reviews on the same project, editing a saved name/rating/text, hiding a review, refreshing totals, displaying the public review label and rendering HTML-like input as plain text. The community average stayed unchanged when custom reviews were added. The form was also visually checked at a 320-pixel width, with its fields and buttons fitting the layout. The preview used a simulated administrator and local test records; it did not write to your live database.
+Browser verification passed in an isolated preview with a simulated administrator who already had an account review. The public Add custom reviews shortcut opened the matching creation form. Two consecutive submissions created separate entries without using a New or Reset control. Editing the first saved review preserved a third draft in the creation form; publishing that draft added a third separate entry. All three custom entries appeared publicly alongside the two unchanged account reviews, with the community average still 3.5/5. The creation form was also checked visually at 320 pixels wide.
 
-No live Supabase migration or GitHub deployment has been performed by the assistant; the installation steps above apply the update to your site.
+The preview used local test records only. No live Supabase changes or GitHub deployment were performed during preparation.

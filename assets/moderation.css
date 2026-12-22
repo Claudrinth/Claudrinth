@@ -27,7 +27,14 @@
 .admin-action-bottom{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .admin-action-bottom [role=status]{overflow-wrap:anywhere;max-width:580px;color:var(--muted)}
 
-/* Review creation is persistent while the separate review list refreshes. */
+/* New-review creation and existing-review editing have independent forms. */
+.admin-project-review-actions{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;margin:18px 0}
+.admin-project-review-actions>.btn{flex:none}
+.admin-project-review-actions>.small{line-height:1.6}
+.admin-new-review-panel{border-top:1px solid var(--border);padding-top:8px;scroll-margin-top:100px}
+.admin-edit-review-panel{margin:14px 0 22px;padding:18px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);scroll-margin-top:100px}
+.admin-new-review-panel[hidden],.admin-edit-review-panel[hidden]{display:none}
+.admin-edit-review-panel .admin-custom-review-form{margin:0}
 .admin-custom-review-form{display:grid;gap:16px;margin:14px 0 26px;max-width:760px}
 .admin-custom-review-form h3,.admin-review-list-heading h3{font-size:1.1rem;line-height:1.4;margin:0}
 .admin-custom-review-form>p{margin:0;line-height:1.6}
@@ -47,4 +54,4 @@
 .admin-review-moderation form{display:grid;gap:12px;margin:10px 0 0;max-width:600px}
 .admin-review-moderation form>.btn{justify-self:start}
 .admin-custom-review-form [hidden]{display:none}
-@media(max-width:650px){.admin-review-fields{grid-template-columns:1fr}.admin-review-list-heading .btn{font-size:.875rem}.admin-custom-review-form .admin-action-bottom>.btn{flex:1}.admin-review-controls{flex-direction:column}.admin-review-moderation{width:100%}}
+@media(max-width:650px){.admin-review-fields{grid-template-columns:1fr}.admin-review-list-heading .btn{font-size:.875rem}.admin-custom-review-form .admin-action-bottom>.btn{flex:1}.admin-review-controls{flex-direction:column}.admin-review-moderation{width:100%}.admin-project-review-actions{align-items:flex-start;flex-direction:column}.admin-project-review-actions>.btn{width:100%}.admin-edit-review-panel{padding:14px}}

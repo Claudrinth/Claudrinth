@@ -40,64 +40,137 @@ async function refreshReviewViews(row,root,feedback,successMessage,{saved=true}=
     : successMessage;
 }
 
-function setReviewEditor(root,review=null){
-  const form=root.querySelector('[data-custom-review-form]');
-  if(!form || form.dataset.saving==='true')return;
-  form.dataset.reviewId=review?.id||'';
-  form.elements.displayName.value=review?.display_name||'';
-  form.elements.rating.value=String(review?.rating||5);
-  form.elements.body.value=review?.body||'';
-  form.elements.note.value='';
-  text(form,'[data-review-editor-title]',review?'Edit custom review':'Create custom review');
-  text(form,'[type="submit"]',review?'Save review changes':'Publish custom review');
-  text(form,'[data-custom-review-status]',review?.status==='hidden'?'This review is hidden. Saving edits keeps it hidden; use Restore review to publish it again.':'');
-  form.querySelector('[data-new-custom-review]').hidden=!review;
+function reviewFormFields(){
+  return `<div class="admin-review-fields"><label>Display name<input name="displayName" type="text" required maxlength="60" autocomplete="off" placeholder="Name shown on this review"></label><label>Star rating<select name="rating" required><option value="">Choose a rating</option><option value="5">5 stars</option><option value="4">4 stars</option><option value="3">3 stars</option><option value="2">2 stars</option><option value="1">1 star</option></select></label></div><label>Review / reason<textarea name="body" rows="4" required minlength="15" maxlength="2000" placeholder="Write the review or reason for the rating (15–2,000 characters)."></textarea></label><label>Private moderation note (optional)<input name="note" type="text" maxlength="500" placeholder="Only saved in moderation history"></label>`;
 }
 
-function mountCustomReviewEditor(getRow,root){
-  const holder=root.querySelector('[data-custom-review-editor]');
-  holder.innerHTML=`<form class="admin-custom-review-form" data-custom-review-form data-review-id=""><h3 data-review-editor-title>Create custom review</h3><p class="small muted">Choose a public display name, rating and review. These reviews show an <strong>Admin-created</strong> label. They count in the review total; the community rating comes from account reviews.</p><div class="admin-review-fields"><label>Display name<input name="displayName" type="text" required maxlength="60" autocomplete="off" placeholder="Name shown on the review"></label><label>Star rating<select name="rating" required><option value="5">5 stars</option><option value="4">4 stars</option><option value="3">3 stars</option><option value="2">2 stars</option><option value="1">1 star</option></select></label></div><label>Review text<textarea name="body" rows="4" required minlength="15" maxlength="2000" placeholder="Write the review (15–2,000 characters)."></textarea></label><label>Moderation note (optional)<input name="note" type="text" maxlength="500" placeholder="Only saved in moderation history"></label><div class="admin-action-bottom"><button type="submit" class="btn primary">Publish custom review</button><button type="button" class="btn secondary" data-new-custom-review hidden>Create another review</button></div><p role="status" aria-live="polite" class="small" data-custom-review-status></p></form>`;
-  const form=holder.querySelector('form');
-  const feedback=form.querySelector('[data-custom-review-status]');
-  const submit=form.querySelector('[type="submit"]');
-  const another=form.querySelector('[data-new-custom-review]');
-  another.addEventListener('click',()=>{setReviewEditor(root);form.elements.displayName.focus();});
-  form.addEventListener('submit',async event=>{
+function readReviewForm(form,feedback){
+  const values={name:form.elements.displayName.value.trim(),rating:Number(form.elements.rating.value),body:form.elements.body.value.trim(),note:form.elements.note.value.trim()};
+  if(!values.name || values.name.length>60){feedback.textContent='Enter a display name of 1–60 characters.';return null;}
+  if(!Number.isInteger(values.rating)||values.rating<1||values.rating>5){feedback.textContent='Choose a rating from 1 to 5 stars.';return null;}
+  if(values.body.length<15||values.body.length>2000){feedback.textContent='Write a review or reason of 15–2,000 characters.';return null;}
+  if(values.note.length>500){feedback.textContent='Keep the private note to 500 characters or fewer.';return null;}
+  return values;
+}
+
+function setReviewFormBusy(form,busy){
+  form.dataset.saving=String(busy);
+  form.setAttribute('aria-busy',String(busy));
+  for(const control of form.elements)control.disabled=busy;
+}
+
+function openReviewCreator(root){
+  const panel=root.querySelector('[data-custom-review-create]');
+  if(!panel)return;
+  panel.hidden=false;
+  panel.scrollIntoView({block:'start'});
+  const form=panel.querySelector('[data-custom-review-form]');
+  if(form.dataset.saving!=='true')form.elements.displayName.focus({preventScroll:true});
+}
+
+function openRequestedReviewCreator(){
+  const match=/^#new-review-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(location.hash);
+  if(!match)return;
+  const panel=document.getElementById('new-review-'+match[1].toLowerCase());
+  const root=panel?.closest('.admin-mod-card');
+  if(root)openReviewCreator(root);
+}
+
+function setExistingReviewEditor(root,review){
+  // Only explicit selection of an admin-created row may populate this editor.
+  // The separate new-review form is never read or changed here.
+  const panel=root.querySelector('[data-custom-review-edit-panel]');
+  const form=panel?.querySelector('[data-custom-review-edit-form]');
+  if(!form || form.dataset.saving==='true' || review?.review_source!=='admin')return false;
+  form.dataset.reviewId=review.id;
+  form.elements.displayName.value=review.display_name||'';
+  form.elements.rating.value=String(review.rating);
+  form.elements.body.value=review.body||'';
+  form.elements.note.value='';
+  text(form,'[data-edit-review-selected]',`Editing the existing review by ${review.display_name}.`);
+  text(form,'[data-edit-custom-review-status]',review.status==='hidden'?'This review is hidden. Saving edits keeps it hidden; use Restore review to publish it again.':'');
+  panel.hidden=false;
+  root.querySelector('.admin-review-wrap').open=true;
+  panel.scrollIntoView({block:'start'});
+  form.elements.displayName.focus({preventScroll:true});
+  return true;
+}
+
+function mountCustomReviewForms(getRow,root){
+  const creator=root.querySelector('[data-custom-review-create]');
+  creator.innerHTML=`<form class="admin-custom-review-form" data-custom-review-form><h3>Add a custom review</h3><p class="small muted">Each submission creates a separate review with its own display name, stars and text. Reviews have an <strong>Admin-created</strong> label and count in the total; the community rating comes from account reviews.</p>${reviewFormFields()}<div class="admin-action-bottom"><button type="submit" class="btn primary">Publish new review</button><button type="button" class="btn secondary" data-close-custom-review>Close form</button></div><p role="status" aria-live="polite" class="small" data-custom-review-status></p></form>`;
+  const createForm=creator.querySelector('[data-custom-review-form]');
+  const createFeedback=createForm.querySelector('[data-custom-review-status]');
+  createForm.querySelector('[data-close-custom-review]').addEventListener('click',()=>{
+    if(createForm.dataset.saving==='true')return;
+    creator.hidden=true;
+    root.querySelector('[data-open-custom-review]').focus();
+  });
+  root.querySelector('[data-open-custom-review]').addEventListener('click',()=>openReviewCreator(root));
+  createForm.addEventListener('submit',async event=>{
     event.preventDefault();
-    if(form.dataset.saving==='true')return;
-    const name=form.elements.displayName.value.trim();
-    const rating=Number(form.elements.rating.value);
-    const body=form.elements.body.value.trim();
-    const note=form.elements.note.value.trim();
-    if(!name || name.length>60){feedback.textContent='Enter a display name of 1–60 characters.';return;}
-    if(!Number.isInteger(rating)||rating<1||rating>5){feedback.textContent='Choose a rating from 1 to 5 stars.';return;}
-    if(body.length<15||body.length>2000){feedback.textContent='Write a review of 15–2,000 characters.';return;}
-    if(note.length>500){feedback.textContent='Keep the moderation note to 500 characters or fewer.';return;}
-    const wasEditing=!!form.dataset.reviewId;
+    if(createForm.dataset.saving==='true')return;
+    const values=readReviewForm(createForm,createFeedback);
+    if(!values)return;
     const row=getRow();
-    form.dataset.saving='true';submit.disabled=true;another.disabled=true;
-    feedback.textContent=wasEditing?'Saving review changes…':'Publishing custom review…';
+    setReviewFormBusy(createForm,true);
+    createFeedback.textContent='Publishing a new custom review…';
+    try{
+      let saved;
+      try{
+        // Creation is intentionally independent of all editor state.
+        // Never reuse a saved review ID for the next submission.
+        const {data,error}=await service.client.rpc('admin_save_claudrinth_review',{
+          p_project_id:row.id,p_display_name:values.name,p_rating:values.rating,p_body:values.body,
+          p_review_id:null,p_note:values.note
+        });
+        if(error)throw error;
+        if(!data?.id || data.project_id!==row.id || data.review_source!=='admin')throw new Error('The server did not confirm the new custom review.');
+        saved=data;
+      }catch(err){createFeedback.textContent='Could not publish new review: '+displayError(err,{customReviews:true});}
+      if(saved){
+        createForm.reset();
+        const success=`New review by ${values.name} published. The form is ready for another separate review.`;
+        await refreshReviewViews(row,root,createFeedback,success);
+      }
+    }finally{setReviewFormBusy(createForm,false);}
+  });
+
+  const editPanel=root.querySelector('[data-custom-review-edit-panel]');
+  editPanel.innerHTML=`<form class="admin-custom-review-form" data-custom-review-edit-form data-review-id=""><h3>Edit existing custom review</h3><p class="small muted" data-edit-review-selected>Select an existing admin-created review to edit.</p>${reviewFormFields()}<div class="admin-action-bottom"><button type="submit" class="btn secondary">Save changes to this review</button><button type="button" class="btn secondary" data-cancel-review-edit>Cancel editing</button></div><p role="status" aria-live="polite" class="small" data-edit-custom-review-status></p></form>`;
+  const editForm=editPanel.querySelector('[data-custom-review-edit-form]');
+  const editFeedback=editForm.querySelector('[data-edit-custom-review-status]');
+  editForm.querySelector('[data-cancel-review-edit]').addEventListener('click',()=>{
+    if(editForm.dataset.saving==='true')return;
+    editPanel.hidden=true;editForm.dataset.reviewId='';editForm.reset();
+    root.querySelector('[data-refresh-reviews]').focus();
+  });
+  editForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(editForm.dataset.saving==='true')return;
+    const reviewId=editForm.dataset.reviewId;
+    if(!reviewId){editFeedback.textContent='Select an existing custom review first.';return;}
+    const values=readReviewForm(editForm,editFeedback);
+    if(!values)return;
+    const row=getRow();
+    setReviewFormBusy(editForm,true);
+    editFeedback.textContent='Saving changes to the selected review…';
     try{
       let saved;
       try{
         const {data,error}=await service.client.rpc('admin_save_claudrinth_review',{
-          p_project_id:row.id,p_display_name:name,p_rating:rating,p_body:body,
-          p_review_id:form.dataset.reviewId||null,p_note:note
+          p_project_id:row.id,p_display_name:values.name,p_rating:values.rating,p_body:values.body,
+          p_review_id:reviewId,p_note:values.note
         });
         if(error)throw error;
-        if(!data?.id || data.project_id!==row.id || data.review_source!=='admin')throw new Error('The server did not confirm this custom review.');
+        if(data?.id!==reviewId || data.project_id!==row.id || data.review_source!=='admin')throw new Error('The server did not confirm the selected review edit.');
         saved=data;
-      }catch(err){feedback.textContent='Could not save review: '+displayError(err,{customReviews:true});}
+      }catch(err){editFeedback.textContent='Could not save review changes: '+displayError(err,{customReviews:true});}
       if(saved){
-        // Keep the submitted text and bind the form to the confirmed row, so a
-        // second save edits it. Creating another review is an explicit action.
-        form.dataset.reviewId=saved.id;
-        text(form,'[data-review-editor-title]','Edit custom review');
-        submit.textContent='Save review changes';another.hidden=false;
-        const success=saved.status==='hidden'?'Review changes saved. This review remains hidden.':wasEditing?'Custom review updated.':'Custom review published.';
-        await refreshReviewViews(row,root,feedback,success);
+        text(editForm,'[data-edit-review-selected]',`Editing the existing review by ${saved.display_name}.`);
+        await refreshReviewViews(row,root,editFeedback,saved.status==='hidden'?'Changes saved to this review. It remains hidden.':'Changes saved to this review.');
       }
-    }finally{form.dataset.saving='false';submit.disabled=false;another.disabled=false;}
+    }finally{setReviewFormBusy(editForm,false);}
   });
 }
 
@@ -128,8 +201,7 @@ async function showReviews(row,root){
     if(custom){
       const edit=document.createElement('button');edit.type='button';edit.className='btn secondary';edit.textContent='Edit custom review';
       edit.addEventListener('click',()=>{
-        setReviewEditor(root,review);
-        root.querySelector('[data-custom-review-form] [name="displayName"]').focus();
+        setExistingReviewEditor(root,review);
       });
       controls.append(edit);
     }
@@ -155,8 +227,8 @@ async function showReviews(row,root){
           saved=true;
         }catch(err){feedback.textContent='Could not change review: '+displayError(err,{customReviews:true});}
         if(saved){
-          const editor=root.querySelector('[data-custom-review-form]');
-          if(editor.dataset.reviewId===review.id)text(editor,'[data-custom-review-status]',hiding?'This review is now hidden. Saving edits keeps it hidden.':'This review is now published.');
+          const editor=root.querySelector('[data-custom-review-edit-form]');
+          if(editor.dataset.reviewId===review.id)text(editor,'[data-edit-custom-review-status]',hiding?'This review is now hidden. Saving edits keeps it hidden.':'This review is now published.');
           await refreshReviewViews(row,root,root.querySelector('[data-review-manager-status]'),hiding?'Review hidden from the public page.':'Review restored to the public page.');
         }
       }finally{form.dataset.saving='false';button.disabled=false;}
@@ -191,7 +263,7 @@ function actionForm({title,explain,action,valueLabel,valueName,valuePlaceholder,
 function modCard(initial){
   let row=initial;
   const root=document.createElement('article');root.className='panel managed-project admin-mod-card';
-  root.innerHTML=`<h2>${e(row.name)}</h2><p class="muted" data-project-summary>${e(row.status)} · ${e(row.slug||row.id)} · ${e(row.author)}</p><p data-project-desc>${e(row.summary)}</p><p data-admin-badge>Creator disclosed Made with AI: <strong>${row.made_with_ai?'Yes':'No'}</strong>. Virus checked: <strong>${row.security_checked_at?'Yes ('+e(new Date(row.security_checked_at).toLocaleDateString())+')':'No'}</strong>.</p><p><a href="${e(projectHref({id:'community-'+row.id,slug:row.slug}))}" target="_blank" rel="noopener noreferrer">Open public project</a></p><p class="small muted" data-admin-counts>Loading public counts…</p><div class="admin-action-list" data-moderation-actions></div><details class="admin-review-wrap"><summary>Manage reviews</summary><div data-custom-review-editor></div><div class="admin-review-list-heading"><h3>Existing reviews</h3><button type="button" class="btn secondary" data-refresh-reviews>Refresh reviews</button></div><p class="small" role="status" aria-live="polite" data-review-manager-status></p><p class="small muted" role="status" data-review-list-status>Open this section to load reviews.</p><div data-admin-reviews></div></details>`;
+  root.innerHTML=`<h2>${e(row.name)}</h2><p class="muted" data-project-summary>${e(row.status)} · ${e(row.slug||row.id)} · ${e(row.author)}</p><p data-project-desc>${e(row.summary)}</p><p data-admin-badge>Creator disclosed Made with AI: <strong>${row.made_with_ai?'Yes':'No'}</strong>. Virus checked: <strong>${row.security_checked_at?'Yes ('+e(new Date(row.security_checked_at).toLocaleDateString())+')':'No'}</strong>.</p><p><a href="${e(projectHref({id:'community-'+row.id,slug:row.slug}))}" target="_blank" rel="noopener noreferrer">Open public project</a></p><p class="small muted" data-admin-counts>Loading public counts…</p><div class="admin-project-review-actions"><button type="button" class="btn primary" data-open-custom-review>Add custom review</button><span class="small muted">Create separate reviews with custom names, stars and text.</span></div><section class="admin-new-review-panel" id="new-review-${e(row.id)}" data-custom-review-create aria-label="Add a custom review" hidden></section><div class="admin-action-list" data-moderation-actions></div><details class="admin-review-wrap"><summary>Manage existing reviews</summary><section class="admin-edit-review-panel" data-custom-review-edit-panel aria-label="Edit existing custom review" hidden></section><div class="admin-review-list-heading"><h3>Existing reviews</h3><button type="button" class="btn secondary" data-refresh-reviews>Refresh reviews</button></div><p class="small" role="status" aria-live="polite" data-review-manager-status></p><p class="small muted" role="status" data-review-list-status>Open this section to load reviews.</p><div data-admin-reviews></div></details>`;
   loadStats(row,root).catch(err=>text(root,'[data-admin-counts]',displayError(err)));
   mountCreatorEditor(root,row,service,updated=>{
     row=updated;
@@ -256,12 +328,7 @@ function modCard(initial){
       finally{submit.disabled=false;}
     });
   }
-  const reviewLink=document.createElement('a');reviewLink.className='btn secondary';
-  reviewLink.href=projectHref({id:'community-'+row.id,slug:row.slug},'reviews');
-  reviewLink.textContent='Write your own labelled moderator review';
-  reviewLink.title='Moderator reviews are identified and not impersonated user reviews.';
-  actions.append(reviewLink);
-  mountCustomReviewEditor(()=>row,root);
+  mountCustomReviewForms(()=>row,root);
   root.querySelector('.admin-review-wrap').addEventListener('toggle',event=>{
     if(event.target.open)showReviews(row,root).catch(()=>{}); // The list shows its own error.
   });
@@ -278,6 +345,7 @@ async function loadProjects(){
   if(error)throw error;
   $('#admin-projects').replaceChildren(...(data||[]).map(modCard));
   setStatus(`${data?.length||0} published or hidden projects. Administrator access confirmed.`);
+  openRequestedReviewCreator();
   await loadHistory();
 }
 
@@ -294,4 +362,5 @@ async function init(){
     $('#admin-refresh').addEventListener('click',()=>loadProjects().catch(err=>setStatus(displayError(err))));
   }catch(err){setStatus(displayError(err));}
 }
+window.addEventListener('hashchange',openRequestedReviewCreator);
 init();
