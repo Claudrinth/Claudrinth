@@ -1,14 +1,17 @@
-import {getBackend} from './backend.js?v=5.0.0';
+import {getBackend,modFileURL,readableBytes} from './backend.js?v=5.4.0';
 import {escapeHTML as e} from './shared.js?v=5.0.0';
-import {mountCreatorEditor} from './creator-edit.js?v=5.0.0';
+import {mountCreatorEditor} from './creator-edit.js?v=5.4.0';
 import {projectHref} from './routes.js?v=5.0.0';
 
 const $ = selector => document.querySelector(selector);
 let service;
+let pendingProjectEdits=0;
 const displayError = (err,{customReviews=false}={}) => {
   const message=String(err?.message || err?.details || err || 'Request failed.');
   if (String(err?.code||'')==='42501' || /permission denied|admin access required|42501/i.test(message))
     return message + ' Check that you are signed in and your current Supabase account UID is listed as an administrator.';
+  if (/p_expected_file_path|claudrinth_file_replacement|007_replace_mod_file/i.test(message))
+    return message + ' Run backend/migrations/007_replace_mod_file.sql in Supabase, then reload this page.';
   if (/admin_save_claudrinth_review|review_source|006_admin_custom_reviews/i.test(message) || (customReviews && /schema cache|PGRST202|Could not find/i.test(message+' '+String(err?.code||''))))
     return message + ' Run backend/migrations/006_admin_custom_reviews.sql in Supabase, then reload this page.';
   if (/function.*moderate_claudrinth_project|schema cache|PGRST202|Could not find/i.test(message))
@@ -262,17 +265,47 @@ function actionForm({title,explain,action,valueLabel,valueName,valuePlaceholder,
 
 function modCard(initial){
   let row=initial;
+  let moderationSaving=false;
   const root=document.createElement('article');root.className='panel managed-project admin-mod-card';
   root.innerHTML=`<h2>${e(row.name)}</h2><p class="muted" data-project-summary>${e(row.status)} · ${e(row.slug||row.id)} · ${e(row.author)}</p><p data-project-desc>${e(row.summary)}</p><p data-admin-badge>Creator disclosed Made with AI: <strong>${row.made_with_ai?'Yes':'No'}</strong>. Virus checked: <strong>${row.security_checked_at?'Yes ('+e(new Date(row.security_checked_at).toLocaleDateString())+')':'No'}</strong>.</p><p><a href="${e(projectHref({id:'community-'+row.id,slug:row.slug}))}" target="_blank" rel="noopener noreferrer">Open public project</a></p><p class="small muted" data-admin-counts>Loading public counts…</p><div class="admin-project-review-actions"><button type="button" class="btn primary" data-open-custom-review>Add custom review</button><span class="small muted">Create separate reviews with custom names, stars and text.</span></div><section class="admin-new-review-panel" id="new-review-${e(row.id)}" data-custom-review-create aria-label="Add a custom review" hidden></section><div class="admin-action-list" data-moderation-actions></div><details class="admin-review-wrap"><summary>Manage existing reviews</summary><section class="admin-edit-review-panel" data-custom-review-edit-panel aria-label="Edit existing custom review" hidden></section><div class="admin-review-list-heading"><h3>Existing reviews</h3><button type="button" class="btn secondary" data-refresh-reviews>Refresh reviews</button></div><p class="small" role="status" aria-live="polite" data-review-manager-status></p><p class="small muted" role="status" data-review-list-status>Open this section to load reviews.</p><div data-admin-reviews></div></details>`;
   loadStats(row,root).catch(err=>text(root,'[data-admin-counts]',displayError(err)));
-  mountCreatorEditor(root,row,service,updated=>{
+  const creatorEditor=mountCreatorEditor(root,row,service,updated=>{
+    const previousFile=row.file_path;
     row=updated;
     text(root,'h2',updated.name);
     text(root,'[data-project-desc]',updated.summary);
     text(root,'[data-project-summary]',`${updated.status} · ${updated.slug||updated.id} · ${updated.author}`);
     updateBadge();
+    updateCheckFile(previousFile!==row.file_path);
+    loadHistory().catch(()=>{});
+  },busy=>{
+    root.dataset.projectEditing=String(busy);
+    pendingProjectEdits+=busy ? 1 : -1;
+    $('#admin-refresh').disabled=pendingProjectEdits>0;
+    syncModerationControls();
   });
-  function updateBadge(){text(root,'[data-admin-badge]',`Made with AI: ${row.made_with_ai?'Yes':'No'} · Virus checked: ${row.security_checked_at?'Yes, '+new Date(row.security_checked_at).toLocaleDateString():'No'}.`);}
+  function updateBadge(){
+    const checked=row.security_checked_at && (!Object.prototype.hasOwnProperty.call(row,'security_checked_file_path') || row.security_checked_file_path===row.file_path);
+    text(root,'[data-admin-badge]',`Made with AI: ${row.made_with_ai?'Yes':'No'} · Virus checked: ${checked?'Yes, '+new Date(row.security_checked_at).toLocaleDateString():row.file_updated_at?'Needs a new check':'No'}.`);
+  }
+  function updateCheckFile(changed=false){
+    const panel=root.querySelector('[data-action="security_checked"]');
+    if(!panel)return;
+    panel.dataset.expectedFilePath=row.file_path;
+    const link=panel.querySelector('[data-file-to-check]');
+    if(link){link.href=modFileURL(row,service.config);link.textContent=`Download ${row.file_name} to check (${readableBytes(Number(row.file_size))})`;}
+    if(changed){
+      const form=panel.querySelector('form');
+      form.elements.evidence.value='';form.elements.reason.value='';
+      text(panel,'[data-form-status]','The file changed. Download and check the new file before recording fresh scan evidence.');
+    }
+  }
+  function syncModerationControls(){
+    for(const form of root.querySelectorAll('[data-moderation-form]')){
+      const disabled=root.dataset.projectEditing==='true'||moderationSaving;
+      for(const control of form.elements)control.disabled=disabled;
+    }
+  }
   const actions=root.querySelector('[data-moderation-actions]');
   const forms=[
     {title:'Virus checked badge',explain:'Only mark the mod checked after actually scanning the uploaded file. Record what scan you performed; this is not a guarantee of safety.',action:'security_checked',valueLabel:'Scan evidence (12–500 characters)',valueName:'evidence',valuePlaceholder:'Example: Scanner name, date, file hash and result',required:true,minLength:12,maxLength:500,buttonText:'Save verified check'},
@@ -283,10 +316,16 @@ function modCard(initial){
   for(const config of forms){
     const section=actionForm(config);actions.append(section);
     const form=section.querySelector('form');const message=section.querySelector('[data-form-status]');
+    if(config.action==='security_checked'){
+      const fileLine=document.createElement('p');fileLine.className='small';
+      const link=document.createElement('a');link.dataset.fileToCheck='';link.target='_blank';link.rel='noopener noreferrer';
+      fileLine.append(link);section.insertBefore(fileLine,form);
+    }
     const target=form.elements.targetDownloads;
     if(target){target.value=root.dataset.currentDownloads||'0';target.addEventListener('input',()=>{root.dataset.isEditingCount='1';});}
     form.addEventListener('submit',async event=>{
       event.preventDefault();
+      if(moderationSaving||root.dataset.projectEditing==='true')return;
       const reason=form.elements.reason.value.trim();
       if(reason.length<8){message.textContent='Please give a reason with at least 8 characters.';return;}
       let value=null;
@@ -305,29 +344,48 @@ function modCard(initial){
         if(difference===0){message.textContent='Count is already '+wanted+'. No correction needed.';return;}
         value=String(difference);
       }
-      const submit=form.querySelector('[type=submit]');submit.disabled=true;
+      moderationSaving=true;form.dataset.saving='true';
+      creatorEditor.setExternalBusy(true);
+      pendingProjectEdits++;$('#admin-refresh').disabled=true;
+      syncModerationControls();
       message.textContent='Saving…';
+      let confirmed=false;
       try{
         const {data,error}=await service.client.rpc('moderate_claudrinth_project',{
-          p_project_id:row.id,p_action:config.action,p_reason:reason,p_value:value
+          p_project_id:row.id,p_action:config.action,p_reason:reason,p_value:value,
+          ...(config.action==='security_checked'?{p_expected_file_path:section.dataset.expectedFilePath}:{})
         });
         if(error)throw error;
         if(!data||data.id!==row.id)throw new Error('Server did not confirm this change.');
+        confirmed=true;
+        const previousFile=row.file_path;
         row=data;
+        creatorEditor.updateRow(row);
         message.textContent='Saved successfully. The badge/count is now refreshed.';
         root.dataset.isEditingCount='';
         updateBadge();
-        await loadStats(row,root);
-        await loadHistory();
+        updateCheckFile(previousFile!==row.file_path);
         if(config.action==='hide'||config.action==='restore'){
-          await loadProjects();return;
+          config.action=row.status==='hidden'?'restore':'hide';
+          section.dataset.action=config.action;
+          section.querySelector('summary').textContent=row.status==='hidden'?'Restore mod listing':'Take down mod listing';
+          form.querySelector('[type=submit]').textContent=row.status==='hidden'?'Restore listing':'Take down listing';
+          text(root,'[data-project-summary]',`${row.status} · ${row.slug||row.id} · ${row.author}`);
         }
         // Keep the evidence while the panel is open, but clear the reason after saving.
         form.elements.reason.value='';
-      }catch(err){message.textContent='Could not save: '+displayError(err);}
-      finally{submit.disabled=false;}
+        await loadStats(row,root);
+        await loadHistory();
+      }catch(err){message.textContent=(confirmed?'The change was saved, but this view could not refresh. Reload the page to see the current details. ':'Could not save: ')+displayError(err);}
+      finally{
+        moderationSaving=false;form.dataset.saving='false';
+        creatorEditor.setExternalBusy(false);
+        pendingProjectEdits--;$('#admin-refresh').disabled=pendingProjectEdits>0;
+        syncModerationControls();
+      }
     });
   }
+  updateBadge();updateCheckFile();
   mountCustomReviewForms(()=>row,root);
   root.querySelector('.admin-review-wrap').addEventListener('toggle',event=>{
     if(event.target.open)showReviews(row,root).catch(()=>{}); // The list shows its own error.
@@ -359,7 +417,7 @@ async function init(){
     if(check.data!==true){setStatus('Access denied. Your account is not in the administrator allowlist.');return;}
     $('#admin-content').hidden=false;
     await loadProjects();
-    $('#admin-refresh').addEventListener('click',()=>loadProjects().catch(err=>setStatus(displayError(err))));
+    $('#admin-refresh').addEventListener('click',()=>{if(!pendingProjectEdits)loadProjects().catch(err=>setStatus(displayError(err)));});
   }catch(err){setStatus(displayError(err));}
 }
 window.addEventListener('hashchange',openRequestedReviewCreator);

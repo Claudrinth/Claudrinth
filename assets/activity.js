@@ -1,4 +1,4 @@
-import {getBackend} from './backend.js?v=5.0.0';
+import {getBackend} from './backend.js?v=5.4.0';
 import {escapeHTML as e} from './shared.js?v=5.0.0';
 import {projectHref} from './routes.js?v=5.0.0';
 

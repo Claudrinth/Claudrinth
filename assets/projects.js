@@ -1,7 +1,7 @@
 import {escapeHTML as e, loadContent, notify} from './shared.js?v=5.0.0';
-import {getBackend, communityProject} from './backend.js?v=5.0.0';
+import {getBackend, communityProject} from './backend.js?v=5.4.0';
 import {projectHref, siteURL} from './routes.js?v=5.0.0';
-import {mountCreatorEditor} from './creator-edit.js?v=5.0.0';
+import {mountCreatorEditor} from './creator-edit.js?v=5.4.0';
 
 const $ = selector => document.querySelector(selector);
 const SLUG = /^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -74,6 +74,7 @@ function projectCard(row) {
   const viewLink = article.querySelector('.managed-project-view');
   let operation = 0;
   let saving = false;
+  let contentBusy = false;
 
   article.querySelector('img').addEventListener('error',event => {
     if (event.target.src !== defaultIcon) event.target.src = defaultIcon;
@@ -101,9 +102,10 @@ function projectCard(row) {
   }
   function setSaving(value) {
     saving = value;
-    input.disabled = value;
-    checkButton.disabled = value;
-    saveButton.disabled = value;
+    creatorEditor.setExternalBusy(value);
+    input.disabled = value || contentBusy;
+    checkButton.disabled = value || contentBusy;
+    saveButton.disabled = value || contentBusy;
     saveButton.textContent = value ? 'Saving…' : 'Save address';
     editor.setAttribute('aria-busy',String(value));
     pendingWrites += value ? 1 : -1;
@@ -120,7 +122,7 @@ function projectCard(row) {
   });
 
   checkButton.addEventListener('click',async () => {
-    if (saving || !validate()) return;
+    if (saving || contentBusy || !validate()) return;
     const slug = input.value;
     const token = ++operation;
     checkButton.disabled = true;
@@ -132,12 +134,12 @@ function projectCard(row) {
       if (available) setFeedback(slug === currentRow.slug ? 'This is your current project address.' : 'This address is available. Select Save address to use it.','success');
       else { input.setAttribute('aria-invalid','true'); setFeedback('That project address is already taken or reserved. Choose another.','error'); }
     } catch (error) { if (stillHere(token)) setFeedback(errorMessage(error),'error'); }
-    finally { if (stillHere(token)) { checkButton.disabled = false; checkButton.textContent = 'Check availability'; } }
+    finally { if (stillHere(token)) { checkButton.disabled = saving || contentBusy; checkButton.textContent = 'Check availability'; } }
   });
 
   editor.addEventListener('submit',async event => {
     event.preventDefault();
-    if (saving || !session || !validate()) return;
+    if (saving || contentBusy || !session || !validate()) return;
     if (input.value === currentRow.slug) { setFeedback('This is already your project address.','success'); return; }
     const slug = input.value;
     const token = ++operation;
@@ -154,6 +156,7 @@ function projectCard(row) {
       if (!data || data.id !== currentRow.id || data.owner_id !== ownerId || data.slug !== slug || data.status !== 'published') throw new Error('The service did not confirm the saved address. Refresh this page to check before trying again.');
       if (!stillHere(token)) return;
       currentRow = data;
+      creatorEditor.updateRow(data);
       project = communityProject(data,backend.config);
       viewLink.href = projectHref(project);
       setFeedback(`Saved. Your mod is now at ${addressPrefix}${data.slug}`,'success');
@@ -162,10 +165,19 @@ function projectCard(row) {
     finally { setSaving(false); }
   });
 
-  mountCreatorEditor(article,row,backend,updated=>{
+  const creatorEditor=mountCreatorEditor(article,row,backend,updated=>{
     currentRow=updated;
+    project=communityProject({...updated,status:'published'},backend.config);
+    viewLink.href=projectHref(project);
     article.querySelector('.managed-project-meta h3').textContent=updated.name;
     article.querySelector('.managed-project-meta p').textContent=`Version ${updated.version} · ${updated.status === 'hidden' ? 'Taken down' : 'Published'}`;
+  },busy=>{
+    contentBusy=busy;
+    pendingWrites+=busy ? 1 : -1;
+    input.disabled=busy || saving;
+    checkButton.disabled=busy || saving;
+    saveButton.disabled=busy || saving;
+    $('#projects-sign-out').disabled=pendingWrites>0;
   });
   updatePreview();
   if (!row.slug) setFeedback('This mod still uses its original link. Choose a short address after the site’s link upgrade.');
@@ -212,6 +224,7 @@ $('#projects-sign-out').addEventListener('click',async () => {
 });
 
 $('#projects-retry').addEventListener('click',() => {
+  if (pendingWrites) return;
   if (backend && session) loadProjects();
   else location.reload();
 });

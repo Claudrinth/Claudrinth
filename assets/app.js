@@ -1,9 +1,9 @@
 import {escapeHTML as e, safeURL, loadContent, githubURL, notify} from './shared.js?v=5.0.0';
-import {loadCommunityProjects, loadCommunityProject, loadCommunityProjectBySlug} from './backend.js?v=5.0.0';
+import {loadCommunityProjects, loadCommunityProject, loadCommunityProjectBySlug} from './backend.js?v=5.4.0';
 import {readRoute, projectHref, categoryHash, siteURL} from './routes.js?v=5.0.0';
 import {mountBrowse, CATEGORIES} from './browse.js?v=5.0.0';
 import {getPreference, setPreference} from './privacy.js?v=5.0.0';
-import {activitySummary,reviewsPanel,mountReviews,refreshProjectStats,countDownloadClick} from './activity.js?v=5.3.1';
+import {activitySummary,reviewsPanel,mountReviews,refreshProjectStats,countDownloadClick} from './activity.js?v=5.4.0';
 
 const icons = {
   download: '<path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/>',

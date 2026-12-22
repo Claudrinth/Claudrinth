@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101715">
-  <meta name="description" content="Manage the project addresses for your Claudrinth mods.">
+  <meta name="description" content="Manage your Claudrinth mod pages, files and project addresses.">
+  <meta name="claudrinth-build" content="5.4.0-file-replacement">
   <title>My mods · Claudrinth</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="stylesheet" href="assets/styles.css?v=5.0.0">
@@ -12,15 +13,15 @@
   <link rel="stylesheet" href="assets/privacy.css?v=5.0.0">
   <link rel="stylesheet" href="assets/redesign.css?v=5.0.0">
   <link rel="stylesheet" href="assets/projects.css?v=5.0.0">
-  <link rel="stylesheet" href="assets/moderation.css?v=5.0.0">
+  <link rel="stylesheet" href="assets/moderation.css?v=5.4.0">
   <script type="module" src="assets/privacy.js?v=5.0.0"></script>
-  <script type="module" src="assets/projects.js?v=5.0.0"></script>
-</head>
+  <script type="module" src="assets/projects.js?v=5.4.0"></script>
+<link rel="stylesheet" href="assets/file-replacement.css?v=5.4.0"></head>
 <body class="projects-page">
   <a class="skip-link" href="#projects-main">Skip to your mods</a>
   <header class="site-header"><div class="container header-inner upload-header"><a class="brand" href="./"><img src="assets/favicon.svg" width="32" height="32" alt=""><span data-site-name>Claudrinth</span></a><nav class="upload-header-nav" aria-label="Main navigation"><a href="./">Browse mods</a><a href="add-mod.html">Add a Mod</a><a class="current" href="projects.html" aria-current="page">My mods</a><a href="admin.html">Moderation</a></nav></div></header>
   <main class="container projects-main" id="projects-main" tabindex="-1">
-    <div class="projects-intro"><div><p class="eyebrow">YOUR PROJECTS. YOUR ADDRESS.</p><h1>My mods</h1><p>Give your mod a short, memorable link. Choose its address here and share it with your players.</p></div><a class="btn primary" href="add-mod.html"><span aria-hidden="true">+</span> Add a Mod</a></div>
+    <div class="projects-intro"><div><p class="eyebrow">YOUR PROJECTS. YOUR ADDRESS.</p><h1>My mods</h1><p>Edit your mod page, replace its download file and choose a short project link.</p></div><a class="btn primary" href="add-mod.html"><span aria-hidden="true">+</span> Add a Mod</a></div>
     <section class="panel projects-state" id="projects-loading" role="status"><span class="loading-mark" aria-hidden="true"></span><p>Loading your projects…</p></section>
     <section class="panel projects-state" id="projects-setup" hidden><div><h2>Community uploads are not connected yet.</h2><p>The site owner needs to finish upload setup before you can manage project links.</p></div></section>
     <section class="panel projects-sign-in" id="projects-auth" hidden><p class="eyebrow">YOUR CREATOR ACCOUNT</p><h2>Sign in to manage your mods</h2><p>Use the same free GitHub account you uploaded with. After signing in, select <strong>My mods</strong> in the navigation.</p><a class="btn primary" href="add-mod.html">Continue to sign in</a></section>

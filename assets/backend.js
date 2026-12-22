@@ -53,13 +53,19 @@ function publicFileURL(config,bucket,path,fileName) {
   return url.href;
 }
 
+export function modFileURL(row,config) {
+  return publicFileURL(config,MOD_BUCKET,row.file_path,row.file_name);
+}
+
 export function communityProject(row,config) {
   if (!row || row.status !== 'published' || !/^[0-9a-f-]{36}$/i.test(row.id)) throw new Error('Invalid community project.');
-  const date = String(row.published_at || row.created_at).slice(0,10);
+  const date = String(row.file_updated_at || row.published_at || row.created_at).slice(0,10);
+  const checked = !!row.security_checked_at &&
+    (!Object.prototype.hasOwnProperty.call(row,'security_checked_file_path') || row.security_checked_file_path===row.file_path);
   return {
     id:`community-${row.id}`,slug:validSlug(row.slug) ? row.slug : '',name:row.name,summary:row.summary,
     icon:row.icon_path ? publicFileURL(config,ICON_BUCKET,row.icon_path) : 'assets/mod-icon.svg',
-    author:row.author,featured:false,tags:row.tags || [],madeWithAI:!!row.made_with_ai,securityCheckedAt:row.security_checked_at || null,
+    author:row.author,featured:false,tags:row.tags || [],madeWithAI:!!row.made_with_ai,securityCheckedAt:checked ? row.security_checked_at : null,
     gameVersions:row.minecraft_versions,loaders:row.loaders,
     environment:row.environment,license:row.license,updated:date,
     description:{headline:row.name,intro:row.summary,sections:[{title:'About this mod',body:row.description,bullets:[]}]},
